@@ -1,0 +1,13 @@
+{
+  "name": "Arène PodMax",
+  "short_name": "Arène",
+  "start_url": "/arene.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0714",
+  "theme_color": "#0B0714",
+  "icons": [
+    { "src": "assets/favicon.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+  ]
+}

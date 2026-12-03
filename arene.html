@@ -2,8 +2,15 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B0714">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arène">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="arene.webmanifest">
+<link rel="apple-touch-icon" href="assets/favicon.png">
 <title>PodMax · Arène</title>
 <link rel="icon" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -147,12 +154,92 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 .toast{background:linear-gradient(90deg,var(--violet),var(--magenta));padding:11px 20px;border-radius:999px;font-weight:700;font-size:.85rem;box-shadow:0 10px 40px rgba(123,47,247,.6);animation:toast 4.5s ease forwards}
 @keyframes toast{0%{opacity:0;transform:translateY(-30px) scale(.8)}8%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 
-@media(max-width:620px){
-  .kpis{gap:6px}.kpi{padding:12px}
-  .podium{gap:6px}.pod{padding:14px 4px}.avatar{width:46px;height:46px;font-size:1.05rem}.pod.r1 .avatar{width:58px;height:58px}
-  .pod .gain{font-size:1.05rem}.pod.r1 .gain{font-size:1.3rem}.pod .nom{font-size:.8rem}
-  .ligne{grid-template-columns:30px 1fr auto;gap:8px;padding:11px 12px}
+/* Onglets equipes : texte seul sur ordinateur, icone + libelle en barre du bas sur mobile */
+.btn .ic{margin-right:6px}
+#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:70;transform:translate(-50%,-70px);background:var(--nuit2);border:1px solid var(--bord);border-radius:999px;padding:8px 16px;font-size:.78rem;font-weight:700;transition:transform .25s;pointer-events:none}
+#ptr.on{transform:translate(-50%,0)}
+
+/* ===== Version mobile : rendu « application native » ===== */
+@media(max-width:700px){
+  html{scroll-behavior:auto;-webkit-text-size-adjust:100%}
+  body{padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;overscroll-behavior-y:none}
+  button{touch-action:manipulation}
+  .wrap{padding:0 14px}
+
+  /* Fond statique : plus de flou animé (lourd sur telephone) */
+  .fond i{animation:none;filter:none;opacity:1}
+  .fond i:nth-child(1){width:90vw;height:90vw;background:radial-gradient(circle,rgba(123,47,247,.4),transparent 68%)}
+  .fond i:nth-child(2){width:80vw;height:80vw;background:radial-gradient(circle,rgba(230,25,176,.22),transparent 68%)}
+  .fond i:nth-child(3){display:none}
+  .carte{backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:18px;background:rgba(255,255,255,.07)}
+  .kpi::after,.jauge i::after{display:none}
+  .jauge i,.p,h1 em{animation:none}
+
+  /* En-tete compact colle en haut */
+  .top{position:sticky;top:0;z-index:40;margin:0 -14px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:rgba(11,7,20,.94);border-bottom:1px solid rgba(255,255,255,.06)}
+  .top img{height:22px}
+  .live{font-size:.62rem}
+  h1{font-size:1.55rem;margin:14px 0 2px}
+  .accroche{font-size:.82rem;margin-bottom:12px;min-height:2.6em}
+
+  /* Periode : chips defilantes sur une ligne */
+  .barre{display:block;margin-bottom:12px}
+  #periodes{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:2px 14px 6px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #periodes::-webkit-scrollbar{display:none}
+  #periodes .btn{scroll-snap-align:start;flex:0 0 auto;padding:10px 16px;min-height:40px}
+  .perso{flex-wrap:wrap}.perso input{min-height:38px}
+
+  /* Barre d'onglets en bas */
+  #equipes{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(15,9,28,.96);border-top:1px solid rgba(255,255,255,.1)}
+  #equipes .btn{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;border-radius:14px;padding:7px 2px 6px;font-size:.62rem;font-weight:700;color:var(--txt2);box-shadow:none;white-space:normal;text-align:center;line-height:1.15;min-height:52px}
+  #equipes .btn .ic{margin:0;font-size:1.35rem;line-height:1.1;filter:grayscale(.6);opacity:.8;transition:transform .2s}
+  #equipes .btn.on{background:rgba(123,47,247,.28);color:#fff;box-shadow:none}
+  #equipes .btn.on .ic{filter:none;opacity:1;transform:scale(1.15)}
+  #equipes .btn:hover{transform:none}
+
+  /* KPIs : 3 cartes serrees */
+  .kpis{gap:8px}.kpi{padding:12px 10px;border-radius:16px}.kpi b{font-size:1.25rem}.kpi small{font-size:.58rem;letter-spacing:.05em}
+  .record,.zone,.fil{padding:14px}
+  .record .t{flex-direction:column;gap:4px}
+  .zone .gros{font-size:1.8rem}
+  .chip{font-size:.7rem;padding:6px 10px}
+
+  /* Podium compact */
+  .podium{gap:6px;margin:14px 0 16px}
+  .pod{padding:12px 4px 12px;border-radius:16px;animation-duration:.5s;animation-delay:calc(var(--d)*.1s)}
+  .pod.r1{padding-top:26px}
+  .couronne{font-size:1.7rem;top:-22px}
+  .avatar{width:44px;height:44px;font-size:1rem;border-width:2px}
+  .pod.r1 .avatar{width:56px;height:56px;font-size:1.3rem;animation:none}
+  .pod .nom{font-size:.76rem;line-height:1.2}
+  .pod .nc{display:none}
+  .niv{font-size:.58rem;padding:3px 8px}
+  .pod .sub{font-size:.62rem}
+  .pod .gain{font-size:.98rem}.pod.r1 .gain{font-size:1.2rem}
+
+  /* Liste : lignes tactiles, plus de survol */
+  .liste{gap:8px}
+  .ligne{grid-template-columns:30px 1fr auto;gap:10px;padding:13px;animation-duration:.35s;animation-delay:calc(var(--i)*.035s + .1s);transform:translateY(12px)}
+  .ligne:hover{transform:none;border-color:var(--bord)}
+  .ligne:active{background:rgba(255,255,255,.12)}
+  .ligne .montant{font-size:1.05rem;max-width:104px;line-height:1.2}
+  .ligne .montant small{font-size:.56rem;margin-top:3px}
+  .ligne .rang{align-self:start}
+  .ligne > div:nth-child(2){min-width:0}
+  .ligne .nom{font-size:.92rem;gap:6px}
+  .flamme{font-size:.64rem;padding:2px 8px}
+  .ligne .meta{font-size:.7rem}
+  .ligne .ecart{font-size:.7rem}
+  .rang{width:30px;height:30px;font-size:.78rem}
+  .piste{height:8px}
+  .xp{height:4px;margin-top:6px}.xpt{font-size:.62rem}
+  .fil h3{font-size:.72rem}.ev{font-size:.78rem}
+  .toast{font-size:.8rem;padding:10px 16px;max-width:92vw;text-align:center}
+  #toasts{top:calc(env(safe-area-inset-top) + 56px)}
+  .pied{font-size:.66rem;margin:18px 4px 10px}
 }
+@media(max-width:350px){#equipes .btn{font-size:.56rem}.kpi b{font-size:1.05rem}}
+@media(display-mode:standalone){html,body{overscroll-behavior-y:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.pod,.ligne,.ev{opacity:1!important;transform:none!important}}
 </style>
 </head>
@@ -160,6 +247,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 <div class="fond"><i></i><i></i><i></i></div>
 <canvas id="confettis"></canvas>
 <div id="toasts"></div>
+<div id="ptr">↻ Actualisation…</div>
 
 <div class="wrap">
   <div class="top"><img src="assets/podmax-logo-blanc.png" alt="PodMax"><div class="live"><b></b><span id="maj">En direct</span></div></div>
@@ -304,7 +392,7 @@ function dateLisible(d) {
 function rendu(animer = true) {
   const eq = EQUIPES.find((e) => e.id === etat.equipe);
   const closers = etat.equipe === "closers";
-  document.getElementById("equipes").innerHTML = EQUIPES.map((e) => `<button class="btn ${e.id === etat.equipe ? "on" : ""}" data-e="${e.id}">${e.nom}</button>`).join("");
+  document.getElementById("equipes").innerHTML = EQUIPES.map((e) => `<button class="btn ${e.id === etat.equipe ? "on" : ""}" data-e="${e.id}"><span class="ic">${e.nom.split(" ")[0]}</span><span class="lb">${e.nom.replace(/^\S+\s/, "")}</span></button>`).join("");
   document.getElementById("periodes").innerHTML = PERIODES.map((p) => `<button class="btn ${p.id === etat.periode ? "on" : ""}" data-p="${p.id}">${p.nom}</button>`).join("");
   document.getElementById("perso").classList.toggle("on", etat.periode === "perso");
 
@@ -366,7 +454,7 @@ function rendu(animer = true) {
       ${r === 1 ? '<div class="couronne">👑</div>' : ""}
       <div class="avatar">${esc(p.nom.charAt(0).toUpperCase())}</div>
       <div class="nom">${esc(p.nom)}</div>
-      <div class="niv" style="color:${p.niveau.couleur}" title="Niveau carrière">🏅 ${p.niveau.ico} ${p.niveau.nom}</div>
+      <div class="niv nc" style="color:${p.niveau.couleur}" title="Niveau carrière">🏅 ${p.niveau.ico} ${p.niveau.nom}</div>
       <div class="niv" style="color:${p.niveauMois.couleur}" title="Niveau du mois">📅 ${p.niveauMois.ico} ${p.niveauMois.nom}</div>
       <div class="sub">${sub(p)}</div>
       <div class="gain" data-g="${gt(p)}">0 €</div></div>`).join("");
@@ -422,6 +510,7 @@ const cv = document.getElementById("confettis"), cx = cv.getContext("2d"); let p
 function tailleCv() { cv.width = innerWidth; cv.height = innerHeight; } tailleCv(); addEventListener("resize", tailleCv);
 function confettis(x, y, n = 120) {
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  if (matchMedia("(max-width:700px)").matches) n = Math.round(n * 0.55); // plus léger sur téléphone
   const cols = ["#7B2FF7", "#E619B0", "#F5C451", "#6FD3A3", "#9B6BFF", "#fff"];
   for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 16, vy: Math.random() * -14 - 4, g: .38, r: Math.random() * 6.3, vr: (Math.random() - .5) * .4, w: 5 + Math.random() * 6, h: 3 + Math.random() * 5, c: cols[i % cols.length], vie: 130 + Math.random() * 60 });
   if (!anim) { anim = true; requestAnimationFrame(boucle); }
@@ -449,7 +538,7 @@ async function charger() {
       if (nouveaux.length) {
         const e = nouveaux[nouveaux.length - 1];
         toast(`${ICONE[e.equipe]} <b>${esc(e.personne)}</b> vient de marquer +${e.gain} €`);
-        confettis(innerWidth / 2, 180, 90);
+        confettis(innerWidth / 2, 180, 90); vibre(25);
         const l = [...document.querySelectorAll(".ligne")].find((x) => x.dataset.n === e.personne); if (l) l.classList.add("flash");
       }
     }
@@ -458,9 +547,42 @@ async function charger() {
 
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (!b) return;
-  if (b.dataset.e) { etat.equipe = b.dataset.e; location.hash = b.dataset.e; etat.premiere = true; rendu(); }
+  if (b.dataset.e) { changerEquipe(b.dataset.e); }
   if (b.dataset.p) { etat.periode = b.dataset.p; rendu(); }
 });
+/* ---------- Mobile : gestes « appli » ---------- */
+const mobile = () => matchMedia("(max-width:700px)").matches;
+const vibre = (ms = 12) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+function changerEquipe(id) {
+  if (id === etat.equipe) return;
+  etat.equipe = id; history.replaceState(null, "", "#" + id); etat.premiere = true;
+  vibre(8); window.scrollTo(0, 0); rendu();
+}
+// Balayage gauche/droite = onglet suivant/precedent ; tirer vers le bas en haut de page = actualiser.
+let tx = 0, ty = 0, tOk = false, enHaut = false;
+document.addEventListener("touchstart", (e) => {
+  if (!mobile() || e.touches.length !== 1) { tOk = false; return; }
+  const t = e.touches[0]; tx = t.clientX; ty = t.clientY; enHaut = window.scrollY <= 0;
+  tOk = !e.target.closest("#periodes, input");
+}, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  if (!tOk || !enHaut) return;
+  const dy = e.touches[0].clientY - ty;
+  document.getElementById("ptr").classList.toggle("on", dy > 80 && Math.abs(e.touches[0].clientX - tx) < 60);
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  const ptr = document.getElementById("ptr"), arme = ptr.classList.contains("on");
+  if (!tOk) { ptr.classList.remove("on"); return; }
+  const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+  if (arme) { vibre(15); charger().finally(() => setTimeout(() => ptr.classList.remove("on"), 500)); return; }
+  ptr.classList.remove("on");
+  if (Math.abs(dx) > 70 && Math.abs(dy) < 45 && Math.abs(dx) > Math.abs(dy) * 2) {
+    const i = EQUIPES.findIndex((x) => x.id === etat.equipe), j = i + (dx < 0 ? 1 : -1);
+    if (EQUIPES[j]) changerEquipe(EQUIPES[j].id);
+  }
+}, { passive: true });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
+
 ["du", "au"].forEach((id) => document.getElementById(id).addEventListener("change", () => rendu()));
 rendu(); charger(); setInterval(charger, 45000);
 setInterval(() => { const a = document.getElementById("accroche"), acc = ACCROCHES[etat.equipe]; a.style.opacity = 0; setTimeout(() => { a.innerHTML = acc[Math.floor(Date.now() / 6000) % acc.length]; a.style.opacity = 1; }, 400); }, 6000);
