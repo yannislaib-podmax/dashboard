@@ -2715,6 +2715,8 @@ function brancherNavigation() {
 
   document.querySelectorAll(".sous a").forEach((a) => {
     a.addEventListener("click", (e) => {
+      // Lien externe (ex. Arène) : pas de vue interne, on laisse le navigateur ouvrir la page.
+      if (!a.dataset.vue) return;
       e.preventDefault();
       const vue = a.dataset.vue;
       history.replaceState(null, "", "#" + vue);
