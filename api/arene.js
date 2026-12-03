@@ -1,0 +1,218 @@
+// Fonction serveur — Arène PodMax (classement public des equipes payees au resultat).
+//
+// Page publique /arene.html : operateurs studio, closers, setters, cold callers.
+// Tout est calcule depuis Airtable (jamais de Sheet) et renvoye sous forme de LIGNES
+// d'evenements anonymes (aucun nom de client, aucun contact) : le classement par
+// periode (semaine, mois, mois dernier, perso) se fait cote page.
+//
+// Regles de remuneration (decision Yannis du 2026-12-03) :
+//  - Operateurs studio, setters, cold callers : 30 EUR par call PRESENT (statut
+//    "Honore"), valides des que le call est honore. Calls de type Closing ou
+//    Rattrapage uniquement (memes regles que api/sales-team.js).
+//  - Closers : par contrat NOUVEAU de type Prestation, daté a la SIGNATURE, selon
+//    le pack : Scale 300, Test 225, Essentiel 130 EUR. Le gain est PROJETE a la
+//    signature et VALIDE quand le contrat est solde en totalite.
+//
+// Attribution :
+//  - Operateur studio : lien iClosed personnalise (utm_campaign=operateur, medium
+//    affiliation ou canal "Operateur"), utm_content = prenom de l'operateur.
+//  - Cold caller : utm_medium=cold_call, utm_content = prenom du caller.
+//  - Setter : le LEAD du contact porte un Setter ; le call honore du meme
+//    contactId lui est credite (meme logique que l'onglet Setting du dashboard).
+//  - Closer : closer du premier call lie au contrat (comme sales-team.js).
+//
+// Le jeton Airtable ne quitte jamais le serveur (AIRTABLE_TOKEN, Vercel).
+
+const BASE_ID = "appL3hZhYJwCADFHm";
+const TABLE_LEADS = "tblFfUo3I4ihrQmzr";
+const TABLE_CALL_BOOKED = "tblaY2J8SD0grDEOK";
+const TABLE_CONTRATS = "tbl3SDo8VkXxXdzdA";
+
+const TARIF_CALL = 30;
+const TARIF_PACK = { scale: 300, test: 225, essentiel: 130 };
+
+// Prenoms affiches avec accent / casse particuliere (cle = prenom normalise).
+const AFFICHAGE = { jose: "José", seidi: "Seidi" };
+
+const CHAMPS_LEADS = {
+  fldPQJPP97FujIbNm: "contactId",
+  fldrhu8o1b2Oroz5b: "setter",
+};
+
+const CHAMPS_CALLS = {
+  fldhiaObnPFQjPioa: "bookingId",
+  fldLSlGP0yarBWZB8: "contactId",
+  fld1oLvpPAWeppnwM: "jourRdvDt",
+  fldFPd5SGaSFfImIE: "typeAppel",
+  fldbZUTmmr0Nc2N7B: "closer",
+  fldUxmqK72q9MWwJe: "statut",
+  fldONsYE6GNJUI15C: "canal",
+  fldMwFYDRawbXErDX: "utmMedium",
+  fldSwOg00BaGNc9eH: "utmCampaign",
+  fldTeh1hsGiPQGpN8: "utmContent",
+  fldszCN4DEDuhjCzh: "contrats",
+};
+
+const CHAMPS_CONTRATS = {
+  fldTBSFvLGbiZKter: "typeContrat",
+  fldIiqgAqlAgzvs2L: "produit",
+  fldzWxYVXBe3ZOqN5: "typeAchat",
+  fldlhedw3iJNyAITQ: "dateSignature",
+  fldz1nshv9SfQLn04: "montantTotal",
+  fldcExyrANUkkgBP5: "montantRecu",
+  fldjHO9Feh6daNVbg: "statutContrat",
+  fldfDATKrrUGmTTFV: "closerContrat",
+};
+
+function valeur(brut) {
+  if (brut === undefined || brut === null) return null;
+  if (Array.isArray(brut)) return brut.map((v) => (v && v.name !== undefined ? v.name : v)).join(", ");
+  if (typeof brut === "object" && brut.name !== undefined) return brut.name;
+  return brut;
+}
+
+function jourParis(brut) {
+  if (!brut) return null;
+  const s = String(brut);
+  if (s.length <= 10) return s;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+// Prenom normalise : minuscules, sans accents, sans espaces. "José", "Jose " -> "jose".
+function norm(s) {
+  return String(s || "")
+    .split(",")[0]
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .trim()
+    .toLowerCase();
+}
+function affiche(n) {
+  return AFFICHAGE[n] || n.charAt(0).toUpperCase() + n.slice(1);
+}
+
+async function lireTable(token, tableId, champs) {
+  const lignes = [];
+  let offset;
+  do {
+    const url = new URL(`https://api.airtable.com/v0/${BASE_ID}/${tableId}`);
+    url.searchParams.set("pageSize", "100");
+    url.searchParams.set("returnFieldsByFieldId", "true");
+    Object.keys(champs).forEach((id) => url.searchParams.append("fields[]", id));
+    if (offset) url.searchParams.set("offset", offset);
+    const reponse = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!reponse.ok) throw new Error(`Airtable a répondu ${reponse.status} : ${await reponse.text()}`);
+    const donnees = await reponse.json();
+    for (const enr of donnees.records) {
+      const ligne = { _id: enr.id };
+      for (const [id, nom] of Object.entries(champs)) ligne[nom] = valeur(enr.fields[id]);
+      lignes.push(ligne);
+    }
+    offset = donnees.offset;
+  } while (offset);
+  return lignes;
+}
+
+function packDe(produit) {
+  const p = String(produit || "").toLowerCase();
+  if (p.includes("pack scale")) return "scale";
+  if (p.includes("pack test")) return "test";
+  if (p.includes("pack essentiel")) return "essentiel";
+  return null;
+}
+
+export default async function handler(req, res) {
+  const token = process.env.AIRTABLE_TOKEN;
+  if (!token) {
+    return res.status(500).json({
+      erreur: "AIRTABLE_TOKEN absent. Ajoute-le dans Vercel → Settings → Environment Variables, puis redéploie.",
+    });
+  }
+
+  try {
+    const [leads, calls, contrats] = await Promise.all([
+      lireTable(token, TABLE_LEADS, CHAMPS_LEADS),
+      lireTable(token, TABLE_CALL_BOOKED, CHAMPS_CALLS),
+      lireTable(token, TABLE_CONTRATS, CHAMPS_CONTRATS),
+    ]);
+
+    const setterDuContact = new Map();
+    for (const l of leads) {
+      if (l.contactId != null && l.setter && !setterDuContact.has(l.contactId)) setterDuContact.set(l.contactId, l.setter);
+    }
+
+    const evenements = [];
+
+    // 1) Calls PRESENTS (Honore) de vente : Closing / Rattrapage (ou ancien Diagnostic sans prefixe SETTER-).
+    for (const c of calls) {
+      if (c.statut !== "Honoré") continue;
+      const estVente =
+        c.typeAppel === "Closing" ||
+        c.typeAppel === "Rattrapage" ||
+        (c.typeAppel === "Diagnostic" && !String(c.bookingId || "").startsWith("SETTER-"));
+      if (!estVente) continue;
+      const date = jourParis(c.jourRdvDt);
+      if (!date) continue;
+
+      const medium = String(c.utmMedium || "").toLowerCase();
+      const campagne = String(c.utmCampaign || "").toLowerCase();
+      const prenom = norm(c.utmContent);
+
+      if (prenom && medium.includes("cold_call")) {
+        evenements.push({ equipe: "callers", personne: affiche(prenom), date, type: "show", gain: TARIF_CALL, valide: true });
+      } else if (prenom && (campagne.includes("operateur") || medium.includes("affiliation") || c.canal === "Opérateur")) {
+        evenements.push({
+          equipe: "operateurs",
+          personne: affiche(prenom),
+          date,
+          type: "show",
+          gain: TARIF_CALL,
+          valide: true,
+        });
+      }
+
+      const setter = c.contactId != null ? setterDuContact.get(c.contactId) : null;
+      if (setter) evenements.push({ equipe: "setters", personne: setter, date, type: "show", gain: TARIF_CALL, valide: true });
+    }
+
+    // 2) Closers : contrats NOUVEAU / Prestation, packs Scale-Test-Essentiel, dates a la signature.
+    const closerDuContrat = new Map();
+    for (const c of calls) {
+      if (!c.closer) continue;
+      for (const id of String(c.contrats || "").split(", ").filter(Boolean)) {
+        if (!closerDuContrat.has(id)) closerDuContrat.set(id, c.closer);
+      }
+    }
+    for (const k of contrats) {
+      if (k.typeAchat !== "NOUVEAU" || k.typeContrat !== "Prestation") continue;
+      if (k.statutContrat === "Annulé" || k.statutContrat === "Remboursé") continue;
+      const pack = packDe(k.produit);
+      const date = jourParis(k.dateSignature);
+      if (!pack || !date) continue;
+      const closer = closerDuContrat.get(k._id) || String(k.closerContrat || "").replace(/\s*Closer\s*$/i, "").trim();
+      if (!closer || /\(CP\)/i.test(closer)) continue;
+      const total = k.montantTotal || 0;
+      const recu = k.montantRecu || 0;
+      evenements.push({
+        equipe: "closers",
+        personne: closer,
+        date,
+        type: pack,
+        gain: TARIF_PACK[pack],
+        valide: total > 0 && recu >= total - 0.01, // valide au solde total du contrat
+        paye: total > 0 ? Math.min(1, recu / total) : 0, // part deja encaissee (barre de projection)
+      });
+    }
+
+    res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+    return res.status(200).json({
+      genereLe: new Date().toISOString(),
+      tarifs: { call: TARIF_CALL, pack: TARIF_PACK },
+      evenements,
+    });
+  } catch (erreur) {
+    return res.status(502).json({ erreur: String(erreur.message || erreur) });
+  }
+}

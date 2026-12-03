@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PodMax · Arène</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --violet:#7B2FF7;--violet2:#9B6BFF;--magenta:#E619B0;--ciel:#C9A6FF;
+  --nuit:#0B0714;--nuit2:#170F28;--verre:rgba(255,255,255,.06);--bord:rgba(255,255,255,.12);
+  --txt:rgba(255,255,255,.92);--txt2:rgba(255,255,255,.62);--vert:#6FD3A3;--ambre:#F0B95A;--or:#F5C451;--argent:#C9CFDA;--bronze:#D08A5A;
+  --sans:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--nuit);color:var(--txt);font-family:var(--sans);min-height:100vh;padding-bottom:60px;font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:
+  radial-gradient(55vw 55vw at 90% -8%,rgba(123,47,247,.40),transparent 60%),
+  radial-gradient(45vw 45vw at -8% 40%,rgba(230,25,176,.20),transparent 60%),
+  linear-gradient(180deg,var(--nuit),var(--nuit2));}
+.wrap{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:0 18px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:24px 0 6px}
+.top img{height:28px}
+.top span{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--txt2)}
+h1{font-size:2rem;font-weight:800;margin:14px 0 4px;letter-spacing:-.02em}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sous{color:var(--txt2);font-size:.85rem;margin-bottom:18px}
+.barre{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:16px}
+.grp{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--bord);background:var(--verre);color:var(--txt2);border-radius:999px;padding:8px 16px;font:600 .8rem var(--sans);cursor:pointer;transition:.15s}
+.btn:hover{color:var(--txt)}
+.btn.on{background:linear-gradient(90deg,var(--violet),var(--magenta));color:#fff;border-color:transparent}
+.perso{display:none;gap:8px;align-items:center;margin:-6px 0 14px;color:var(--txt2);font-size:.8rem}
+.perso.on{display:flex}
+.perso input{background:var(--verre);border:1px solid var(--bord);color:var(--txt);border-radius:10px;padding:6px 10px;font:500 .8rem var(--sans);color-scheme:dark}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.kpi{background:var(--verre);border:1px solid var(--bord);border-radius:16px;padding:14px 16px}
+.kpi b{display:block;font-size:1.5rem;font-weight:800}
+.kpi small{color:var(--txt2);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:12px;align-items:end;margin-bottom:22px}
+.pod{background:var(--verre);border:1px solid var(--bord);border-radius:20px;padding:18px 12px;text-align:center;position:relative}
+.pod.r1{padding-top:30px;padding-bottom:26px;border-color:rgba(245,196,81,.55);box-shadow:0 0 40px rgba(245,196,81,.14)}
+.pod .medal{font-size:1.7rem;line-height:1}
+.pod .nom{font-weight:700;margin:8px 0 2px;font-size:1rem;word-break:break-word}
+.pod .sub{color:var(--txt2);font-size:.72rem}
+.pod .gain{font-size:1.4rem;font-weight:800;margin-top:6px}
+.pod.r1 .gain{font-size:1.7rem;color:var(--or)}
+.liste{display:flex;flex-direction:column;gap:8px}
+.ligne{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;background:var(--verre);border:1px solid var(--bord);border-radius:16px;padding:12px 16px}
+.rang{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.8rem;background:rgba(255,255,255,.08)}
+.ligne .nom{font-weight:600}
+.ligne .meta{color:var(--txt2);font-size:.74rem;margin-top:2px}
+.ligne .montant{text-align:right;font-weight:800;font-size:1.15rem}
+.ligne .montant small{display:block;color:var(--txt2);font-weight:500;font-size:.68rem}
+.piste{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden;display:flex}
+.piste i{display:block;height:100%}
+.v{background:linear-gradient(90deg,var(--vert),#4fc08a)}
+.p{background:repeating-linear-gradient(45deg,rgba(155,107,255,.9),rgba(155,107,255,.9) 6px,rgba(155,107,255,.5) 6px,rgba(155,107,255,.5) 12px)}
+.leg{display:flex;gap:14px;color:var(--txt2);font-size:.72rem;margin:2px 0 12px}
+.leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.leg .lv::before{background:var(--vert)}.leg .lp::before{background:var(--violet2)}
+.vide{padding:40px 10px;text-align:center;color:var(--txt2)}
+.pied{margin-top:22px;color:var(--txt2);font-size:.72rem;text-align:center}
+@media(max-width:620px){h1{font-size:1.5rem}.kpis{grid-template-columns:1fr 1fr 1fr}.kpi b{font-size:1.1rem}.podium{grid-template-columns:1fr 1fr 1fr;gap:6px}.pod{padding:12px 6px}.pod .gain{font-size:1.05rem}.pod.r1 .gain{font-size:1.25rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="assets/podmax-logo-blanc.png" alt="PodMax"><span id="maj">Mise à jour…</span></div>
+  <h1>L’<em>Arène</em> PodMax</h1>
+  <p class="sous">Classement en temps réel de ceux qui sont payés au résultat. Tout le monde voit tout.</p>
+
+  <div class="barre">
+    <div class="grp" id="equipes"></div>
+    <div class="grp" id="periodes"></div>
+  </div>
+  <div class="perso" id="perso">Du <input type="date" id="du"> au <input type="date" id="au"></div>
+
+  <div class="kpis" id="kpis"></div>
+  <div id="legende"></div>
+  <div class="podium" id="podium"></div>
+  <div class="liste" id="liste"></div>
+  <p class="pied" id="pied"></p>
+</div>
+
+<script>
+const EQUIPES = [
+  { id: "operateurs", nom: "Opérateurs", unite: "calls présents" },
+  { id: "closers", nom: "Closers", unite: "ventes" },
+  { id: "setters", nom: "Setters", unite: "calls présents" },
+  { id: "callers", nom: "Cold callers", unite: "calls présents" },
+];
+const PERIODES = [
+  { id: "semaine", nom: "Cette semaine" },
+  { id: "mois", nom: "Ce mois" },
+  { id: "dernier", nom: "Mois dernier" },
+  { id: "perso", nom: "Personnalisé" },
+];
+const PACK_NOM = { scale: "Scale", test: "Test", essentiel: "Essentiel" };
+const MEDAILLES = ["🥇", "🥈", "🥉"];
+let etat = { equipe: location.hash.slice(1) || "operateurs", periode: "mois", evenements: [] };
+if (!EQUIPES.some((e) => e.id === etat.equipe)) etat.equipe = "operateurs";
+
+const eur = (n) => Math.round(n).toLocaleString("fr-FR") + " €";
+const iso = (d) => d.toISOString().slice(0, 10);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function bornes() {
+  const auj = new Date(); const j = new Date(Date.UTC(auj.getFullYear(), auj.getMonth(), auj.getDate()));
+  if (etat.periode === "semaine") { const d = new Date(j); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return [iso(d), "9999-12-31"]; }
+  if (etat.periode === "mois") return [iso(new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), 1))), "9999-12-31"];
+  if (etat.periode === "dernier") return [iso(new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth() - 1, 1))), iso(new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), 0)))];
+  return [document.getElementById("du").value || "0000-01-01", document.getElementById("au").value || "9999-12-31"];
+}
+
+function classement() {
+  const [a, b] = bornes();
+  const par = new Map();
+  for (const e of etat.evenements) {
+    if (e.equipe !== etat.equipe || e.date < a || e.date > b) continue;
+    const p = par.get(e.personne) || { nom: e.personne, studio: e.studio || null, nb: 0, valide: 0, attente: 0, packs: {} };
+    p.nb += 1;
+    if (e.valide) p.valide += e.gain; else p.attente += e.gain;
+    if (e.studio) p.studio = e.studio;
+    if (e.equipe === "closers") p.packs[e.type] = (p.packs[e.type] || 0) + 1;
+    par.set(e.personne, p);
+  }
+  return [...par.values()].sort((x, y) => (y.valide + y.attente) - (x.valide + x.attente) || y.nb - x.nb);
+}
+
+function rendu() {
+  const eq = EQUIPES.find((e) => e.id === etat.equipe);
+  document.getElementById("equipes").innerHTML = EQUIPES.map((e) => `<button class="btn ${e.id === etat.equipe ? "on" : ""}" data-e="${e.id}">${e.nom}</button>`).join("");
+  document.getElementById("periodes").innerHTML = PERIODES.map((p) => `<button class="btn ${p.id === etat.periode ? "on" : ""}" data-p="${p.id}">${p.nom}</button>`).join("");
+  document.getElementById("perso").classList.toggle("on", etat.periode === "perso");
+
+  const rang = classement();
+  const closers = etat.equipe === "closers";
+  const totV = rang.reduce((t, p) => t + p.valide, 0), totA = rang.reduce((t, p) => t + p.attente, 0), totN = rang.reduce((t, p) => t + p.nb, 0);
+  document.getElementById("kpis").innerHTML = closers
+    ? `<div class="kpi"><b>${totN}</b><small>${eq.unite}</small></div><div class="kpi"><b>${eur(totV)}</b><small>Validé (soldé)</small></div><div class="kpi"><b>${eur(totV + totA)}</b><small>Projection</small></div>`
+    : `<div class="kpi"><b>${totN}</b><small>${eq.unite}</small></div><div class="kpi"><b>${eur(totV)}</b><small>Gains validés</small></div><div class="kpi"><b>${rang.length}</b><small>Participants</small></div>`;
+  document.getElementById("legende").innerHTML = closers
+    ? `<div class="leg"><span class="lv">Validé : contrat soldé</span><span class="lp">À débloquer : en attente du solde</span></div>` : "";
+
+  if (!rang.length) {
+    document.getElementById("podium").innerHTML = "";
+    document.getElementById("liste").innerHTML = `<div class="vide">Aucun résultat sur cette période.<br>La compétition commence maintenant.</div>`;
+  } else {
+    const sousTitre = (p) => closers ? Object.entries(p.packs).map(([k, n]) => `${n} ${PACK_NOM[k]}`).join(" · ") : `${p.nb} call${p.nb > 1 ? "s" : ""} présent${p.nb > 1 ? "s" : ""}`;
+    const gainTot = (p) => p.valide + p.attente;
+    const ordre = [rang[1], rang[0], rang[2]].map((p, i) => p && { p, r: [2, 1, 3][i] }).filter(Boolean);
+    document.getElementById("podium").innerHTML = ordre.map(({ p, r }) =>
+      `<div class="pod r${r}"><div class="medal">${MEDAILLES[r - 1]}</div><div class="nom">${esc(p.nom)}</div><div class="sub">${sousTitre(p)}</div><div class="gain">${eur(gainTot(p))}</div></div>`).join("");
+    const max = Math.max(...rang.map(gainTot), 1);
+    document.getElementById("liste").innerHTML = rang.map((p, i) => {
+      const barre = closers
+        ? `<div class="piste"><i class="v" style="width:${p.valide / max * 100}%"></i><i class="p" style="width:${p.attente / max * 100}%"></i></div>`
+        : `<div class="piste"><i class="v" style="width:${p.valide / max * 100}%"></i></div>`;
+      const droite = closers
+        ? `${eur(gainTot(p))}<small>${eur(p.valide)} validés · ${eur(p.attente)} à débloquer</small>`
+        : `${eur(gainTot(p))}`;
+      return `<div class="ligne"><div class="rang">${i + 1}</div><div><div class="nom">${esc(p.nom)}</div><div class="meta">${sousTitre(p)}</div>${barre}</div><div class="montant">${droite}</div></div>`;
+    }).join("");
+  }
+  document.getElementById("pied").textContent = closers
+    ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, validé quand le contrat est soldé en totalité."
+    : "30 € par call présent (statut Honoré), validés dès que le call est honoré.";
+}
+
+async function charger() {
+  try {
+    const r = await fetch("/api/arene");
+    const j = await r.json();
+    if (j.erreur) throw new Error(j.erreur);
+    etat.evenements = j.evenements;
+    document.getElementById("maj").textContent = "Mis à jour à " + new Date(j.genereLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    rendu();
+  } catch (e) {
+    document.getElementById("maj").textContent = "Données indisponibles";
+  }
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.e) { etat.equipe = b.dataset.e; location.hash = b.dataset.e; rendu(); }
+  if (b.dataset.p) { etat.periode = b.dataset.p; rendu(); }
+});
+["du", "au"].forEach((id) => document.getElementById(id).addEventListener("change", rendu));
+rendu(); charger(); setInterval(charger, 60000);
+</script>
+</body>
+</html>
