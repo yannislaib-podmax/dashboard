@@ -389,8 +389,8 @@ function rendu(animer = true) {
   requestAnimationFrame(() => setTimeout(() => document.querySelectorAll("[data-w]").forEach((el) => (el.style.width = el.dataset.w + "%")), 60));
 
   // Fil des derniers coups d'eclat (toutes equipes)
-  const derniers = [...etat.evenements].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-  document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? `signe un pack ${PACK_NOM[e.type]}` : "décroche un call présent"}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
+  const derniers = etat.evenements.filter((e) => e.equipe === etat.equipe).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat · ${eq.nom.replace(/^\S+\s/, "")}</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? `signe un pack ${PACK_NOM[e.type]}` : "décroche un call présent"}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
 
   document.getElementById("pied").innerHTML = closers
     ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, <b>validé quand le contrat est soldé en totalité</b>.<br>Niveaux basés sur les gains cumulés depuis le début."
@@ -431,8 +431,8 @@ async function charger() {
     rendu();
     // Nouveaux resultats depuis le dernier rafraichissement : fete.
     if (avant) {
-      const nouveaux = etat.evenements.slice(avant > etat.evenements.length ? 0 : avant);
-      if (nouveaux.length && etat.evenements.length > avant) {
+      const nouveaux = etat.evenements.slice(avant > etat.evenements.length ? 0 : avant).filter((x) => x.equipe === etat.equipe);
+      if (nouveaux.length) {
         const e = nouveaux[nouveaux.length - 1];
         toast(`${ICONE[e.equipe]} <b>${esc(e.personne)}</b> vient de marquer +${e.gain} €`);
         confettis(innerWidth / 2, 180, 90);
