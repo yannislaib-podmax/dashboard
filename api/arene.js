@@ -123,7 +123,7 @@ const NOM_CLOSER = {
   team: "Ramzi", // « Team Podmax »
   peline: "Peline YILMAZ",
   rayan: "Rayan AWIDA",
-  ryan: "Ryan Khelil",
+  ryan: "Ramzi", // décision Yannis : les signatures de Ryan Khelil comptent pour Ramzi (closers uniquement)
   thibault: "Thibault Ducloux",
   thibaut: "Thibault Ducloux",
   hugo: "Hugo Jaillard",
