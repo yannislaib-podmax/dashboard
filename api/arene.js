@@ -46,6 +46,7 @@ const CHAMPS_CALLS = {
   fldFPd5SGaSFfImIE: "typeAppel",
   fldbZUTmmr0Nc2N7B: "closer",
   fldUxmqK72q9MWwJe: "statut",
+  fldKOzi8a88A3EQ7O: "motif", // FOLLOW_UP_SCHEDULE = le prospect doit etre relance
   fldONsYE6GNJUI15C: "canal",
   fldMwFYDRawbXErDX: "utmMedium",
   fldSwOg00BaGNc9eH: "utmCampaign",
@@ -206,11 +207,29 @@ export default async function handler(req, res) {
       });
     }
 
+    // 3) Follow-ups a relancer : calls de vente honores, motif FOLLOW_UP_SCHEDULE, sans contrat signe
+    // (ni sur ce call, ni sur un autre call du meme contact). Aucune donnee de prospect n'est renvoyee.
+    const contactsAvecContrat = new Set();
+    for (const c of calls) {
+      if (c.contactId != null && String(c.contrats || "").trim()) contactsAvecContrat.add(c.contactId);
+    }
+    const followups = [];
+    for (const c of calls) {
+      if (c.statut !== "Honoré" || !c.closer) continue;
+      if (String(c.motif || "").toUpperCase() !== "FOLLOW_UP_SCHEDULE") continue;
+      if (String(c.contrats || "").trim()) continue;
+      if (c.contactId != null && contactsAvecContrat.has(c.contactId)) continue;
+      const date = jourParis(c.jourRdvDt);
+      if (date) followups.push({ personne: c.closer, date });
+    }
+
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
     return res.status(200).json({
       genereLe: new Date().toISOString(),
       tarifs: { call: TARIF_CALL, pack: TARIF_PACK },
+      aujourdhui: jourParis(new Date().toISOString()),
       evenements,
+      followups,
     });
   } catch (erreur) {
     return res.status(502).json({ erreur: String(erreur.message || erreur) });

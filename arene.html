@@ -8,71 +8,163 @@
 <link rel="icon" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root{
   --violet:#7B2FF7;--violet2:#9B6BFF;--magenta:#E619B0;--ciel:#C9A6FF;
   --nuit:#0B0714;--nuit2:#170F28;--verre:rgba(255,255,255,.06);--bord:rgba(255,255,255,.12);
-  --txt:rgba(255,255,255,.92);--txt2:rgba(255,255,255,.62);--vert:#6FD3A3;--ambre:#F0B95A;--or:#F5C451;--argent:#C9CFDA;--bronze:#D08A5A;
+  --txt:rgba(255,255,255,.94);--txt2:rgba(255,255,255,.62);--vert:#6FD3A3;--ambre:#F0B95A;--rouge:#FF5C7A;
+  --or:#F5C451;--argent:#C9CFDA;--bronze:#D08A5A;
   --sans:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--nuit);color:var(--txt);font-family:var(--sans);min-height:100vh;padding-bottom:60px;font-variant-numeric:tabular-nums}
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:
-  radial-gradient(55vw 55vw at 90% -8%,rgba(123,47,247,.40),transparent 60%),
-  radial-gradient(45vw 45vw at -8% 40%,rgba(230,25,176,.20),transparent 60%),
-  linear-gradient(180deg,var(--nuit),var(--nuit2));}
-.wrap{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:0 18px}
-.top{display:flex;justify-content:space-between;align-items:center;padding:24px 0 6px}
+html{scroll-behavior:smooth}
+body{background:var(--nuit);color:var(--txt);font-family:var(--sans);min-height:100vh;padding-bottom:70px;font-variant-numeric:tabular-nums;overflow-x:hidden}
+.fond{position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,var(--nuit),var(--nuit2))}
+.fond i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:flotte 16s ease-in-out infinite}
+.fond i:nth-child(1){width:55vw;height:55vw;right:-12vw;top:-14vw;background:rgba(123,47,247,.55)}
+.fond i:nth-child(2){width:42vw;height:42vw;left:-12vw;top:38vh;background:rgba(230,25,176,.30);animation-delay:-5s}
+.fond i:nth-child(3){width:34vw;height:34vw;right:4vw;bottom:-12vw;background:rgba(111,211,163,.16);animation-delay:-9s}
+@keyframes flotte{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(3vw,-2vw) scale(1.12)}}
+#confettis{position:fixed;inset:0;z-index:50;pointer-events:none}
+.wrap{position:relative;z-index:2;max-width:1020px;margin:0 auto;padding:0 18px}
+
+/* En-tête */
+.top{display:flex;justify-content:space-between;align-items:center;padding:22px 0 4px}
 .top img{height:28px}
-.top span{font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--txt2)}
-h1{font-size:2rem;font-weight:800;margin:14px 0 4px;letter-spacing:-.02em}
-h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
-.sous{color:var(--txt2);font-size:.85rem;margin-bottom:18px}
-.barre{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:16px}
+.live{display:flex;align-items:center;gap:8px;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--txt2)}
+.live b{width:9px;height:9px;border-radius:50%;background:var(--rouge);box-shadow:0 0 0 0 rgba(255,92,122,.7);animation:pouls 1.6s infinite}
+@keyframes pouls{70%{box-shadow:0 0 0 10px rgba(255,92,122,0)}100%{box-shadow:0 0 0 0 rgba(255,92,122,0)}}
+h1{font-size:clamp(2rem,6vw,3.2rem);font-weight:900;letter-spacing:-.03em;margin:12px 0 2px;line-height:1.05}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--magenta),var(--or));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brille 5s linear infinite}
+@keyframes brille{to{background-position:200% 0}}
+.accroche{min-height:1.6em;color:var(--txt2);font-size:.95rem;margin-bottom:18px;transition:opacity .4s}
+.accroche b{color:var(--txt)}
+
+/* Barres */
+.barre{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:14px}
 .grp{display:flex;gap:6px;flex-wrap:wrap}
-.btn{border:1px solid var(--bord);background:var(--verre);color:var(--txt2);border-radius:999px;padding:8px 16px;font:600 .8rem var(--sans);cursor:pointer;transition:.15s}
-.btn:hover{color:var(--txt)}
-.btn.on{background:linear-gradient(90deg,var(--violet),var(--magenta));color:#fff;border-color:transparent}
-.perso{display:none;gap:8px;align-items:center;margin:-6px 0 14px;color:var(--txt2);font-size:.8rem}
+.btn{border:1px solid var(--bord);background:var(--verre);color:var(--txt2);border-radius:999px;padding:9px 16px;font:700 .8rem var(--sans);cursor:pointer;transition:transform .15s,background .2s,color .2s;white-space:nowrap}
+.btn:hover{color:var(--txt);transform:translateY(-1px)}
+.btn:active{transform:scale(.96)}
+.btn.on{background:linear-gradient(90deg,var(--violet),var(--magenta));color:#fff;border-color:transparent;box-shadow:0 6px 22px rgba(123,47,247,.45)}
+.perso{display:none;gap:8px;align-items:center;margin:-4px 0 12px;color:var(--txt2);font-size:.8rem}
 .perso.on{display:flex}
 .perso input{background:var(--verre);border:1px solid var(--bord);color:var(--txt);border-radius:10px;padding:6px 10px;font:500 .8rem var(--sans);color-scheme:dark}
-.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
-.kpi{background:var(--verre);border:1px solid var(--bord);border-radius:16px;padding:14px 16px}
-.kpi b{display:block;font-size:1.5rem;font-weight:800}
-.kpi small{color:var(--txt2);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}
-.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:12px;align-items:end;margin-bottom:22px}
-.pod{background:var(--verre);border:1px solid var(--bord);border-radius:20px;padding:18px 12px;text-align:center;position:relative}
-.pod.r1{padding-top:30px;padding-bottom:26px;border-color:rgba(245,196,81,.55);box-shadow:0 0 40px rgba(245,196,81,.14)}
-.pod .medal{font-size:1.7rem;line-height:1}
-.pod .nom{font-weight:700;margin:8px 0 2px;font-size:1rem;word-break:break-word}
+
+/* Cartes */
+.carte{background:var(--verre);border:1px solid var(--bord);border-radius:20px;backdrop-filter:blur(8px)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.kpi{padding:16px 18px;position:relative;overflow:hidden}
+.kpi b{display:block;font-size:clamp(1.3rem,4vw,2rem);font-weight:900}
+.kpi small{color:var(--txt2);font-size:.7rem;text-transform:uppercase;letter-spacing:.09em}
+.kpi::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%);transform:translateX(-120%);animation:reflet 6s ease-in-out infinite}
+@keyframes reflet{60%,100%{transform:translateX(120%)}}
+
+/* Record du jour */
+.record{padding:16px 18px;margin-bottom:14px}
+.record .t{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;margin-bottom:10px}
+.record .t b{font-weight:800}
+.jauge{height:14px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;position:relative}
+.jauge i{display:block;height:100%;border-radius:99px;width:0;background:linear-gradient(90deg,var(--violet),var(--magenta),var(--or));background-size:200% 100%;transition:width 1.4s cubic-bezier(.2,.9,.2,1);animation:brille 3s linear infinite;position:relative}
+.jauge i::after{content:"";position:absolute;right:0;top:0;bottom:0;width:26px;background:radial-gradient(circle,#fff,transparent 70%);opacity:.8;animation:etincelle 1.2s ease-in-out infinite}
+@keyframes etincelle{50%{opacity:.2}}
+.record.bat .t b.r{color:var(--or)}
+
+/* Zone closers */
+.zone{padding:18px;margin-bottom:14px;border-color:rgba(255,92,122,.4);background:linear-gradient(135deg,rgba(255,92,122,.12),rgba(123,47,247,.10))}
+.zone h3{font-size:1.05rem;font-weight:800;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.zone h3 span{font-size:1.5rem;animation:secoue 2.4s ease-in-out infinite;display:inline-block}
+@keyframes secoue{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-14deg)}90%{transform:rotate(12deg)}95%{transform:rotate(-8deg)}}
+.zone .gros{font-size:clamp(1.6rem,5vw,2.4rem);font-weight:900;color:var(--ambre);margin:6px 0 2px}
+.zone p.s{color:var(--txt2);font-size:.8rem;margin-bottom:12px}
+.pers{border-top:1px solid var(--bord);padding:11px 0 2px}
+.pers .nm{font-weight:700;font-size:.9rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pers .nm small{color:var(--txt2);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+.chip{border-radius:12px;padding:6px 11px;font-size:.75rem;font-weight:700;background:rgba(155,107,255,.18);border:1px solid rgba(155,107,255,.5)}
+.chip.urgent{background:rgba(255,92,122,.18);border-color:var(--rouge);animation:urgence 1.5s ease-in-out infinite}
+.chip.fu{background:rgba(240,185,90,.16);border-color:var(--ambre)}
+@keyframes urgence{50%{box-shadow:0 0 18px rgba(255,92,122,.55)}}
+
+/* Podium */
+.podium{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:12px;align-items:end;margin:6px 0 22px}
+.pod{padding:18px 10px;text-align:center;position:relative;opacity:0;transform:translateY(60px) scale(.9);animation:monte .8s cubic-bezier(.2,1.3,.4,1) forwards;animation-delay:calc(var(--d)*.18s)}
+@keyframes monte{to{opacity:1;transform:none}}
+.pod.r1{padding-top:34px;padding-bottom:28px;border-color:rgba(245,196,81,.7);box-shadow:0 0 50px rgba(245,196,81,.22),inset 0 0 40px rgba(245,196,81,.07)}
+.pod.r2{border-color:rgba(201,207,218,.45)}.pod.r3{border-color:rgba(208,138,90,.5)}
+.couronne{position:absolute;left:50%;top:-30px;font-size:2.2rem;transform:translateX(-50%);animation:vol 2.2s ease-in-out infinite;filter:drop-shadow(0 0 14px rgba(245,196,81,.9))}
+@keyframes vol{50%{transform:translateX(-50%) translateY(-8px) rotate(4deg)}}
+.avatar{width:62px;height:62px;border-radius:50%;margin:0 auto 8px;display:grid;place-items:center;font-weight:900;font-size:1.4rem;color:#fff;background:linear-gradient(135deg,var(--violet),var(--magenta));border:3px solid var(--bord)}
+.pod.r1 .avatar{width:78px;height:78px;font-size:1.8rem;border-color:var(--or);box-shadow:0 0 28px rgba(245,196,81,.6);animation:halo 2.4s ease-in-out infinite}
+@keyframes halo{50%{box-shadow:0 0 50px rgba(245,196,81,.9)}}
+.pod .nom{font-weight:800;font-size:1rem;word-break:break-word}
+.niv{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 10px;margin:5px 0;background:rgba(255,255,255,.1)}
 .pod .sub{color:var(--txt2);font-size:.72rem}
-.pod .gain{font-size:1.4rem;font-weight:800;margin-top:6px}
-.pod.r1 .gain{font-size:1.7rem;color:var(--or)}
-.liste{display:flex;flex-direction:column;gap:8px}
-.ligne{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;background:var(--verre);border:1px solid var(--bord);border-radius:16px;padding:12px 16px}
-.rang{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.8rem;background:rgba(255,255,255,.08)}
-.ligne .nom{font-weight:600}
-.ligne .meta{color:var(--txt2);font-size:.74rem;margin-top:2px}
-.ligne .montant{text-align:right;font-weight:800;font-size:1.15rem}
-.ligne .montant small{display:block;color:var(--txt2);font-weight:500;font-size:.68rem}
-.piste{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden;display:flex}
-.piste i{display:block;height:100%}
+.pod .gain{font-size:1.4rem;font-weight:900;margin-top:6px}
+.pod.r1 .gain{font-size:1.95rem;color:var(--or)}
+
+/* Liste */
+.liste{display:flex;flex-direction:column;gap:9px}
+.ligne{display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center;padding:13px 16px;opacity:0;transform:translateX(-30px);animation:entre .55s ease forwards;animation-delay:calc(var(--i)*.07s + .5s);transition:transform .2s,border-color .2s}
+@keyframes entre{to{opacity:1;transform:none}}
+.ligne:hover{transform:translateX(4px);border-color:rgba(155,107,255,.6)}
+.ligne.flash{animation:flash 1.4s ease}
+@keyframes flash{0%,100%{background:var(--verre)}30%{background:rgba(111,211,163,.28)}}
+.rang{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.85rem;background:rgba(255,255,255,.08)}
+.rang.m1{background:var(--or);color:#2b1d00}.rang.m2{background:var(--argent);color:#1f2430}.rang.m3{background:var(--bronze);color:#2a1305}
+.ligne .nom{font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.flamme{font-size:.72rem;font-weight:800;color:var(--ambre);background:rgba(240,185,90,.14);border-radius:999px;padding:2px 9px}
+.ligne .meta{color:var(--txt2);font-size:.74rem;margin-top:3px}
+.ligne .ecart{font-size:.74rem;margin-top:5px;color:var(--ciel);font-weight:600}
+.ligne .montant{text-align:right;font-weight:900;font-size:1.2rem}
+.ligne .montant small{display:block;color:var(--txt2);font-weight:500;font-size:.66rem}
+.piste{height:9px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden;display:flex}
+.piste i{display:block;height:100%;width:0;transition:width 1.2s cubic-bezier(.2,.9,.2,1) .6s}
 .v{background:linear-gradient(90deg,var(--vert),#4fc08a)}
-.p{background:repeating-linear-gradient(45deg,rgba(155,107,255,.9),rgba(155,107,255,.9) 6px,rgba(155,107,255,.5) 6px,rgba(155,107,255,.5) 12px)}
-.leg{display:flex;gap:14px;color:var(--txt2);font-size:.72rem;margin:2px 0 12px}
+.p{background:repeating-linear-gradient(45deg,rgba(155,107,255,.95),rgba(155,107,255,.95) 6px,rgba(155,107,255,.5) 6px,rgba(155,107,255,.5) 12px);animation:defile 1s linear infinite}
+@keyframes defile{to{background-position:17px 0}}
+.xp{height:5px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:7px;overflow:hidden}
+.xp i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet2),var(--magenta));width:0;transition:width 1.2s ease .8s}
+.xpt{font-size:.66rem;color:var(--txt2);margin-top:3px}
+.leg{display:flex;gap:14px;color:var(--txt2);font-size:.72rem;margin:0 0 10px;flex-wrap:wrap}
 .leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .leg .lv::before{background:var(--vert)}.leg .lp::before{background:var(--violet2)}
-.vide{padding:40px 10px;text-align:center;color:var(--txt2)}
-.pied{margin-top:22px;color:var(--txt2);font-size:.72rem;text-align:center}
-@media(max-width:620px){h1{font-size:1.5rem}.kpis{grid-template-columns:1fr 1fr 1fr}.kpi b{font-size:1.1rem}.podium{grid-template-columns:1fr 1fr 1fr;gap:6px}.pod{padding:12px 6px}.pod .gain{font-size:1.05rem}.pod.r1 .gain{font-size:1.25rem}}
+
+/* Fil live */
+.fil{margin-top:22px;padding:16px 18px}
+.fil h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--txt2);margin-bottom:10px}
+.ev{display:flex;gap:10px;align-items:center;font-size:.82rem;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);opacity:0;animation:entre .5s ease forwards;animation-delay:calc(var(--i)*.06s + .8s)}
+.ev:first-of-type{border-top:0}
+.ev em{font-style:normal;margin-left:auto;font-weight:800;color:var(--vert)}
+.ev small{color:var(--txt2)}
+
+.vide{padding:44px 10px;text-align:center;color:var(--txt2)}
+.pied{margin-top:24px;color:var(--txt2);font-size:.72rem;text-align:center;line-height:1.6}
+
+/* Toast */
+#toasts{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:linear-gradient(90deg,var(--violet),var(--magenta));padding:11px 20px;border-radius:999px;font-weight:700;font-size:.85rem;box-shadow:0 10px 40px rgba(123,47,247,.6);animation:toast 4.5s ease forwards}
+@keyframes toast{0%{opacity:0;transform:translateY(-30px) scale(.8)}8%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+
+@media(max-width:620px){
+  .kpis{gap:6px}.kpi{padding:12px}
+  .podium{gap:6px}.pod{padding:14px 4px}.avatar{width:46px;height:46px;font-size:1.05rem}.pod.r1 .avatar{width:58px;height:58px}
+  .pod .gain{font-size:1.05rem}.pod.r1 .gain{font-size:1.3rem}.pod .nom{font-size:.8rem}
+  .ligne{grid-template-columns:30px 1fr auto;gap:8px;padding:11px 12px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.pod,.ligne,.ev{opacity:1!important;transform:none!important}}
 </style>
 </head>
 <body>
+<div class="fond"><i></i><i></i><i></i></div>
+<canvas id="confettis"></canvas>
+<div id="toasts"></div>
+
 <div class="wrap">
-  <div class="top"><img src="assets/podmax-logo-blanc.png" alt="PodMax"><span id="maj">Mise à jour…</span></div>
+  <div class="top"><img src="assets/podmax-logo-blanc.png" alt="PodMax"><div class="live"><b></b><span id="maj">En direct</span></div></div>
   <h1>L’<em>Arène</em> PodMax</h1>
-  <p class="sous">Classement en temps réel de ceux qui sont payés au résultat. Tout le monde voit tout.</p>
+  <p class="accroche" id="accroche"></p>
 
   <div class="barre">
     <div class="grp" id="equipes"></div>
@@ -81,117 +173,283 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   <div class="perso" id="perso">Du <input type="date" id="du"> au <input type="date" id="au"></div>
 
   <div class="kpis" id="kpis"></div>
+  <div class="carte record" id="record"></div>
+  <div id="zone"></div>
   <div id="legende"></div>
   <div class="podium" id="podium"></div>
   <div class="liste" id="liste"></div>
+  <div class="carte fil" id="fil"></div>
   <p class="pied" id="pied"></p>
 </div>
 
 <script>
 const EQUIPES = [
-  { id: "operateurs", nom: "Opérateurs", unite: "calls présents" },
-  { id: "closers", nom: "Closers", unite: "ventes" },
-  { id: "setters", nom: "Setters", unite: "calls présents" },
-  { id: "callers", nom: "Cold callers", unite: "calls présents" },
+  { id: "operateurs", nom: "🎙️ Opérateurs", unite: "calls présents", verbe: "call présent" },
+  { id: "closers", nom: "🎯 Closers", unite: "signatures", verbe: "signature" },
+  { id: "setters", nom: "📞 Setters", unite: "calls présents", verbe: "call présent" },
+  { id: "callers", nom: "🔥 Cold callers", unite: "calls présents", verbe: "call présent" },
 ];
 const PERIODES = [
-  { id: "semaine", nom: "Cette semaine" },
-  { id: "mois", nom: "Ce mois" },
+  { id: "jour", nom: "Aujourd’hui" },
+  { id: "semaine", nom: "Semaine" },
+  { id: "mois", nom: "Mois" },
   { id: "dernier", nom: "Mois dernier" },
-  { id: "perso", nom: "Personnalisé" },
+  { id: "perso", nom: "Perso" },
 ];
+const ACCROCHES = {
+  operateurs: ["Chaque lien partagé peut devenir <b>30 €</b>. Envoie-en plus.", "Le #1 du jour prend la couronne. <b>Qui la veut ?</b>", "Plus tu envoies de calls, plus tu montes. <b>Simple.</b>"],
+  closers: ["Une signature sans paiement, c’est <b>de l’argent qui dort</b>. Relance, encaisse, débloque.", "Chaque follow-up oublié est <b>une vente qui s’éloigne</b>.", "Solde = validé. <b>Tout ce qui est violet attend toi.</b>"],
+  setters: ["Un call présent = <b>30 €</b>. Remplis les agendas des closers.", "Les leads ne se bookent pas tout seuls. <b>Relance-les.</b>", "Le podium se joue sur la régularité. <b>Garde ta flamme.</b>"],
+  callers: ["Plus de dials, plus de calls bookés, plus de <b>30 €</b>.", "Le #1 ne s’arrête pas. <b>Et toi ?</b>", "Un « non » te rapproche d’un « oui ». <b>Continue.</b>"],
+};
 const PACK_NOM = { scale: "Scale", test: "Test", essentiel: "Essentiel" };
-const MEDAILLES = ["🥇", "🥈", "🥉"];
-let etat = { equipe: location.hash.slice(1) || "operateurs", periode: "mois", evenements: [] };
+const NIVEAUX = [
+  [0, "Recrue", "🌱", "#8be0b0"], [150, "Bronze", "🥉", "#D08A5A"], [600, "Argent", "🥈", "#C9CFDA"],
+  [1500, "Or", "🥇", "#F5C451"], [3000, "Platine", "💠", "#7fe0ff"], [6000, "Diamant", "💎", "#b69bff"], [12000, "Légende", "👑", "#ff7ad9"],
+];
+const ICONE = { operateurs: "🎙️", closers: "🎯", setters: "📞", callers: "🔥" };
+
+let etat = { equipe: location.hash.slice(1) || "operateurs", periode: "mois", evenements: [], followups: [], aujourdhui: null, premiere: true };
 if (!EQUIPES.some((e) => e.id === etat.equipe)) etat.equipe = "operateurs";
+let memoire = {}; // total precedent par equipe, pour detecter les nouveaux gains
 
 const eur = (n) => Math.round(n).toLocaleString("fr-FR") + " €";
-const iso = (d) => d.toISOString().slice(0, 10);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const iso = (d) => d.toISOString().slice(0, 10);
+const aujourdhui = () => etat.aujourdhui || iso(new Date());
+const jourMoins = (j, n) => { const d = new Date(j + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - n); return iso(d); };
+const ecartJours = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
 
 function bornes() {
-  const auj = new Date(); const j = new Date(Date.UTC(auj.getFullYear(), auj.getMonth(), auj.getDate()));
-  if (etat.periode === "semaine") { const d = new Date(j); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return [iso(d), "9999-12-31"]; }
-  if (etat.periode === "mois") return [iso(new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), 1))), "9999-12-31"];
-  if (etat.periode === "dernier") return [iso(new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth() - 1, 1))), iso(new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), 0)))];
+  const j = aujourdhui(); const d0 = new Date(j + "T00:00:00Z");
+  if (etat.periode === "jour") return [j, j];
+  if (etat.periode === "semaine") return [jourMoins(j, (d0.getUTCDay() + 6) % 7), "9999-12-31"];
+  if (etat.periode === "mois") return [iso(new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1))), "9999-12-31"];
+  if (etat.periode === "dernier") return [iso(new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - 1, 1))), iso(new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 0)))];
   return [document.getElementById("du").value || "0000-01-01", document.getElementById("au").value || "9999-12-31"];
+}
+
+function niveauDe(total) {
+  let i = 0; NIVEAUX.forEach((n, k) => { if (total >= n[0]) i = k; });
+  const cur = NIVEAUX[i], suiv = NIVEAUX[i + 1];
+  return { nom: cur[1], ico: cur[2], couleur: cur[3], suivant: suiv ? suiv[1] : null, pct: suiv ? (total - cur[0]) / (suiv[0] - cur[0]) : 1, reste: suiv ? suiv[0] - total : 0 };
+}
+
+// Serie de jours ouvres consecutifs avec au moins un resultat (tolerance : aujourd'hui pas encore commence).
+function flamme(dates) {
+  const s = new Set(dates); let j = aujourdhui();
+  const ouvre = (d) => { const w = new Date(d + "T00:00:00Z").getUTCDay(); return w !== 0 && w !== 6; };
+  while (!ouvre(j)) j = jourMoins(j, 1);
+  if (!s.has(j)) j = jourMoins(j, 1);
+  let n = 0, garde = 0;
+  while (garde++ < 400) {
+    if (!ouvre(j)) { j = jourMoins(j, 1); continue; }
+    if (s.has(j)) { n++; j = jourMoins(j, 1); } else break;
+  }
+  return n;
 }
 
 function classement() {
   const [a, b] = bornes();
+  const toutes = new Map(); // all-time par personne (niveau + flamme)
+  for (const e of etat.evenements) {
+    if (e.equipe !== etat.equipe) continue;
+    const t = toutes.get(e.personne) || { total: 0, dates: [] };
+    t.total += e.gain; t.dates.push(e.date); toutes.set(e.personne, t);
+  }
   const par = new Map();
   for (const e of etat.evenements) {
     if (e.equipe !== etat.equipe || e.date < a || e.date > b) continue;
-    const p = par.get(e.personne) || { nom: e.personne, studio: e.studio || null, nb: 0, valide: 0, attente: 0, packs: {} };
+    const p = par.get(e.personne) || { nom: e.personne, nb: 0, valide: 0, attente: 0, packs: {} };
     p.nb += 1;
     if (e.valide) p.valide += e.gain; else p.attente += e.gain;
-    if (e.studio) p.studio = e.studio;
     if (e.equipe === "closers") p.packs[e.type] = (p.packs[e.type] || 0) + 1;
     par.set(e.personne, p);
+  }
+  const fu = {}; const limite = jourMoins(aujourdhui(), 30);
+  for (const f of etat.followups) if (f.date >= limite) fu[f.personne] = (fu[f.personne] || 0) + 1;
+  const bloque = {};
+  for (const e of etat.evenements) if (e.equipe === "closers" && !e.valide) (bloque[e.personne] = bloque[e.personne] || []).push(e);
+  for (const p of par.values()) {
+    const t = toutes.get(p.nom); p.niveau = niveauDe(t.total); p.flamme = flamme(t.dates);
+    p.followups = fu[p.nom] || 0; p.bloques = (bloque[p.nom] || []).length;
   }
   return [...par.values()].sort((x, y) => (y.valide + y.attente) - (x.valide + x.attente) || y.nb - x.nb);
 }
 
-function rendu() {
+function compte(el, vers, fmt = (n) => Math.round(n).toLocaleString("fr-FR"), duree = 1100) {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) { el.textContent = fmt(vers); return; }
+  const t0 = performance.now();
+  const pas = (t) => { const k = Math.min(1, (t - t0) / duree), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(vers * e); if (k < 1) requestAnimationFrame(pas); };
+  requestAnimationFrame(pas);
+}
+
+function dateLisible(d) {
+  const j = aujourdhui(); if (d === j) return "Aujourd’hui"; if (d === jourMoins(j, 1)) return "Hier";
+  return new Date(d + "T00:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+function rendu(animer = true) {
   const eq = EQUIPES.find((e) => e.id === etat.equipe);
+  const closers = etat.equipe === "closers";
   document.getElementById("equipes").innerHTML = EQUIPES.map((e) => `<button class="btn ${e.id === etat.equipe ? "on" : ""}" data-e="${e.id}">${e.nom}</button>`).join("");
   document.getElementById("periodes").innerHTML = PERIODES.map((p) => `<button class="btn ${p.id === etat.periode ? "on" : ""}" data-p="${p.id}">${p.nom}</button>`).join("");
   document.getElementById("perso").classList.toggle("on", etat.periode === "perso");
 
   const rang = classement();
-  const closers = etat.equipe === "closers";
   const totV = rang.reduce((t, p) => t + p.valide, 0), totA = rang.reduce((t, p) => t + p.attente, 0), totN = rang.reduce((t, p) => t + p.nb, 0);
-  document.getElementById("kpis").innerHTML = closers
-    ? `<div class="kpi"><b>${totN}</b><small>${eq.unite}</small></div><div class="kpi"><b>${eur(totV)}</b><small>Validé (soldé)</small></div><div class="kpi"><b>${eur(totV + totA)}</b><small>Projection</small></div>`
-    : `<div class="kpi"><b>${totN}</b><small>${eq.unite}</small></div><div class="kpi"><b>${eur(totV)}</b><small>Gains validés</small></div><div class="kpi"><b>${rang.length}</b><small>Participants</small></div>`;
-  document.getElementById("legende").innerHTML = closers
-    ? `<div class="leg"><span class="lv">Validé : contrat soldé</span><span class="lp">À débloquer : en attente du solde</span></div>` : "";
 
+  // KPIs
+  const kp = closers
+    ? [[totN, eq.unite, (n) => Math.round(n)], [totV, "Validé · soldé", eur], [totV + totA, "Projection", eur]]
+    : [[totN, eq.unite, (n) => Math.round(n)], [totV, "Gains validés", eur], [rang.length, "En compétition", (n) => Math.round(n)]];
+  document.getElementById("kpis").innerHTML = kp.map((k) => `<div class="carte kpi"><b data-v="${k[0]}">0</b><small>${k[1]}</small></div>`).join("");
+  document.querySelectorAll("#kpis b").forEach((b, i) => compte(b, kp[i][0], kp[i][2]));
+
+  // Record du jour : meilleur jour de l'equipe vs aujourd'hui
+  const parJour = {};
+  for (const e of etat.evenements) if (e.equipe === etat.equipe) parJour[e.date] = (parJour[e.date] || 0) + 1;
+  const auj = parJour[aujourdhui()] || 0;
+  const meilleur = Math.max(0, ...Object.entries(parJour).filter(([d]) => d !== aujourdhui()).map(([, n]) => n));
+  const cible = Math.max(meilleur, 1);
+  const bat = auj > meilleur && meilleur > 0;
+  const rec = document.getElementById("record"); rec.classList.toggle("bat", bat);
+  rec.innerHTML = `<div class="t"><span>🏆 Record de l’équipe : <b class="r">${meilleur} ${eq.verbe}${meilleur > 1 ? "s" : ""}</b> en une journée</span><span>Aujourd’hui : <b>${auj}</b></span></div><div class="jauge"><i style="width:0" data-w="${Math.min(100, auj / cible * 100)}"></i></div>
+    <div style="font-size:.74rem;color:var(--txt2);margin-top:8px">${bat ? "🔥 Record battu ! Ne t’arrête pas." : auj === 0 ? "Personne n’a encore marqué aujourd’hui. Sois le premier." : `Encore <b style="color:var(--txt)">${Math.max(1, meilleur - auj + 1)}</b> pour battre le record du jour.`}</div>`;
+
+  // Zone closers : argent qui dort + follow-ups
+  const zone = document.getElementById("zone");
+  if (closers) {
+    const bloques = {}; let somme = 0, nbC = 0;
+    for (const e of etat.evenements) if (e.equipe === "closers" && !e.valide) { (bloques[e.personne] = bloques[e.personne] || []).push(e); somme += e.gain; nbC++; }
+    const limite = jourMoins(aujourdhui(), 30); const fu = {}; let nbFu = 0;
+    for (const f of etat.followups) if (f.date >= limite) { fu[f.personne] = (fu[f.personne] || 0) + 1; nbFu++; }
+    const noms = [...new Set([...Object.keys(bloques), ...Object.keys(fu)])].sort((a, b) => (bloques[b] || []).reduce((t, e) => t + e.gain, 0) - (bloques[a] || []).reduce((t, e) => t + e.gain, 0));
+    if (noms.length) {
+      zone.innerHTML = `<div class="carte zone"><h3><span>🔒</span> À débloquer maintenant</h3>
+        <div class="gros" id="gros">0 €</div>
+        <p class="s">${nbC} contrat${nbC > 1 ? "s" : ""} signé${nbC > 1 ? "s" : ""} en attente du solde · ${nbFu} follow-up${nbFu > 1 ? "s" : ""} à relancer (30 derniers jours). Le gain se valide au solde total du contrat.</p>
+        ${noms.map((n) => {
+          const bl = (bloques[n] || []).sort((a, b) => a.date.localeCompare(b.date));
+          const aDebloquer = bl.reduce((t, e) => t + e.gain, 0);
+          return `<div class="pers"><div class="nm"><span>${esc(n)}</span><small>${aDebloquer ? eur(aDebloquer) + " en jeu" : ""}</small></div><div class="chips">
+            ${bl.map((e) => { const age = ecartJours(e.date, aujourdhui()); return `<span class="chip ${age >= 7 ? "urgent" : ""}">${PACK_NOM[e.type]} · ${eur(e.gain)} · J+${age} · ${Math.round((e.paye || 0) * 100)} % encaissé</span>`; }).join("")}
+            ${fu[n] ? `<span class="chip fu">🔔 ${fu[n]} follow-up${fu[n] > 1 ? "s" : ""} à relancer</span>` : ""}
+          </div></div>`;
+        }).join("")}</div>`;
+      compte(document.getElementById("gros"), somme, eur, 1400);
+    } else zone.innerHTML = "";
+  } else zone.innerHTML = "";
+  document.getElementById("legende").innerHTML = closers ? `<div class="leg"><span class="lv">Validé : contrat soldé</span><span class="lp">À débloquer : en attente du solde</span></div>` : "";
+
+  // Podium + liste
+  const pod = document.getElementById("podium"), liste = document.getElementById("liste");
   if (!rang.length) {
-    document.getElementById("podium").innerHTML = "";
-    document.getElementById("liste").innerHTML = `<div class="vide">Aucun résultat sur cette période.<br>La compétition commence maintenant.</div>`;
+    pod.innerHTML = ""; liste.innerHTML = `<div class="vide">🏁 Aucun résultat sur cette période.<br>La compétition commence maintenant.</div>`;
   } else {
-    const sousTitre = (p) => closers ? Object.entries(p.packs).map(([k, n]) => `${n} ${PACK_NOM[k]}`).join(" · ") : `${p.nb} call${p.nb > 1 ? "s" : ""} présent${p.nb > 1 ? "s" : ""}`;
-    const gainTot = (p) => p.valide + p.attente;
-    const ordre = [rang[1], rang[0], rang[2]].map((p, i) => p && { p, r: [2, 1, 3][i] }).filter(Boolean);
-    document.getElementById("podium").innerHTML = ordre.map(({ p, r }) =>
-      `<div class="pod r${r}"><div class="medal">${MEDAILLES[r - 1]}</div><div class="nom">${esc(p.nom)}</div><div class="sub">${sousTitre(p)}</div><div class="gain">${eur(gainTot(p))}</div></div>`).join("");
-    const max = Math.max(...rang.map(gainTot), 1);
-    document.getElementById("liste").innerHTML = rang.map((p, i) => {
+    const gt = (p) => p.valide + p.attente;
+    const sub = (p) => closers ? Object.entries(p.packs).map(([k, n]) => `${n} ${PACK_NOM[k]}`).join(" · ") : `${p.nb} call${p.nb > 1 ? "s" : ""} présent${p.nb > 1 ? "s" : ""}`;
+    const ordre = [[rang[1], 2], [rang[0], 1], [rang[2], 3]].filter(([p]) => p);
+    pod.innerHTML = ordre.map(([p, r], i) => `<div class="carte pod r${r}" style="--d:${r === 1 ? 3 : r === 2 ? 1 : 2}">
+      ${r === 1 ? '<div class="couronne">👑</div>' : ""}
+      <div class="avatar">${esc(p.nom.charAt(0).toUpperCase())}</div>
+      <div class="nom">${esc(p.nom)}</div>
+      <div class="niv" style="color:${p.niveau.couleur}">${p.niveau.ico} ${p.niveau.nom}</div>
+      <div class="sub">${sub(p)}</div>
+      <div class="gain" data-g="${gt(p)}">0 €</div></div>`).join("");
+    pod.querySelectorAll(".gain").forEach((g) => compte(g, Number(g.dataset.g), eur, 1500));
+
+    const max = Math.max(...rang.map(gt), 1);
+    liste.innerHTML = rang.map((p, i) => {
+      let ecart = "";
+      if (i > 0) {
+        const diff = gt(rang[i - 1]) - gt(p);
+        ecart = closers ? `⬆️ À ${eur(diff + 1)} de passer ${esc(rang[i - 1].nom)}` : `⬆️ Plus que <b>${Math.floor(diff / 30) + 1} call${Math.floor(diff / 30) + 1 > 1 ? "s" : ""}</b> pour passer ${esc(rang[i - 1].nom)}`;
+      } else if (rang.length > 1) {
+        const diff = gt(p) - gt(rang[1]);
+        ecart = `👑 ${eur(diff)} d’avance sur ${esc(rang[1].nom)}. Ne lâche rien.`;
+      }
+      const extra = closers ? `${p.bloques ? ` · 🔒 ${p.bloques} à solder` : ""}${p.followups ? ` · 🔔 ${p.followups} follow-up${p.followups > 1 ? "s" : ""}` : ""}` : "";
       const barre = closers
-        ? `<div class="piste"><i class="v" style="width:${p.valide / max * 100}%"></i><i class="p" style="width:${p.attente / max * 100}%"></i></div>`
-        : `<div class="piste"><i class="v" style="width:${p.valide / max * 100}%"></i></div>`;
-      const droite = closers
-        ? `${eur(gainTot(p))}<small>${eur(p.valide)} validés · ${eur(p.attente)} à débloquer</small>`
-        : `${eur(gainTot(p))}`;
-      return `<div class="ligne"><div class="rang">${i + 1}</div><div><div class="nom">${esc(p.nom)}</div><div class="meta">${sousTitre(p)}</div>${barre}</div><div class="montant">${droite}</div></div>`;
+        ? `<div class="piste"><i class="v" data-w="${p.valide / max * 100}"></i><i class="p" data-w="${p.attente / max * 100}"></i></div>`
+        : `<div class="piste"><i class="v" data-w="${p.valide / max * 100}"></i></div>`;
+      const droite = closers ? `${eur(gt(p))}<small>${eur(p.valide)} validés · ${eur(p.attente)} à débloquer</small>` : eur(gt(p));
+      return `<div class="carte ligne" data-n="${esc(p.nom)}" style="--i:${i}">
+        <div class="rang ${i < 3 ? "m" + (i + 1) : ""}">${i + 1}</div>
+        <div>
+          <div class="nom">${esc(p.nom)} <span class="niv" style="color:${p.niveau.couleur}">${p.niveau.ico} ${p.niveau.nom}</span>${p.flamme >= 2 ? `<span class="flamme">🔥 ${p.flamme} jours d’affilée</span>` : ""}</div>
+          <div class="meta">${sub(p)}${extra}</div>
+          ${barre}
+          <div class="ecart">${ecart}</div>
+          ${p.niveau.suivant ? `<div class="xp"><i data-w="${Math.min(100, p.niveau.pct * 100)}"></i></div><div class="xpt">${eur(p.niveau.reste)} avant le niveau ${p.niveau.suivant}</div>` : `<div class="xpt">Niveau maximum atteint 👑</div>`}
+        </div>
+        <div class="montant">${droite}</div></div>`;
     }).join("");
   }
-  document.getElementById("pied").textContent = closers
-    ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, validé quand le contrat est soldé en totalité."
-    : "30 € par call présent (statut Honoré), validés dès que le call est honoré.";
+  requestAnimationFrame(() => setTimeout(() => document.querySelectorAll("[data-w]").forEach((el) => (el.style.width = el.dataset.w + "%")), 60));
+
+  // Fil des derniers coups d'eclat (toutes equipes)
+  const derniers = [...etat.evenements].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? `signe un pack ${PACK_NOM[e.type]}` : "décroche un call présent"}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
+
+  document.getElementById("pied").innerHTML = closers
+    ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, <b>validé quand le contrat est soldé en totalité</b>.<br>Niveaux basés sur les gains cumulés depuis le début."
+    : "30 € par call présent (statut Honoré), validés dès que le call est honoré.<br>Niveaux basés sur les gains cumulés depuis le début.";
+
+  const lignes = EQUIPES.find((e) => e.id === etat.equipe);
+  const acc = ACCROCHES[etat.equipe]; document.getElementById("accroche").innerHTML = acc[Math.floor(Date.now() / 6000) % acc.length];
+
+  if (etat.premiere && rang.length && animer) { etat.premiere = false; setTimeout(() => confettis(innerWidth / 2, 220, 140), 1400); }
+  return rang;
 }
 
+/* ---------- Confettis ---------- */
+const cv = document.getElementById("confettis"), cx = cv.getContext("2d"); let parts = [], anim = false;
+function tailleCv() { cv.width = innerWidth; cv.height = innerHeight; } tailleCv(); addEventListener("resize", tailleCv);
+function confettis(x, y, n = 120) {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const cols = ["#7B2FF7", "#E619B0", "#F5C451", "#6FD3A3", "#9B6BFF", "#fff"];
+  for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 16, vy: Math.random() * -14 - 4, g: .38, r: Math.random() * 6.3, vr: (Math.random() - .5) * .4, w: 5 + Math.random() * 6, h: 3 + Math.random() * 5, c: cols[i % cols.length], vie: 130 + Math.random() * 60 });
+  if (!anim) { anim = true; requestAnimationFrame(boucle); }
+}
+function boucle() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts = parts.filter((p) => p.vie-- > 0 && p.y < cv.height + 30);
+  for (const p of parts) { p.vy += p.g; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.r += p.vr; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.globalAlpha = Math.min(1, p.vie / 40); cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore(); }
+  if (parts.length) requestAnimationFrame(boucle); else anim = false;
+}
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.innerHTML = msg; document.getElementById("toasts").appendChild(t); setTimeout(() => t.remove(), 4600); }
+
+/* ---------- Donnees ---------- */
 async function charger() {
   try {
-    const r = await fetch("/api/arene");
-    const j = await r.json();
+    const r = await fetch("/api/arene"); const j = await r.json();
     if (j.erreur) throw new Error(j.erreur);
-    etat.evenements = j.evenements;
-    document.getElementById("maj").textContent = "Mis à jour à " + new Date(j.genereLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const avant = etat.evenements.length;
+    etat.evenements = j.evenements; etat.followups = j.followups || []; etat.aujourdhui = j.aujourdhui;
+    document.getElementById("maj").textContent = "En direct · " + new Date(j.genereLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     rendu();
-  } catch (e) {
-    document.getElementById("maj").textContent = "Données indisponibles";
-  }
+    // Nouveaux resultats depuis le dernier rafraichissement : fete.
+    if (avant) {
+      const nouveaux = etat.evenements.slice(avant > etat.evenements.length ? 0 : avant);
+      if (nouveaux.length && etat.evenements.length > avant) {
+        const e = nouveaux[nouveaux.length - 1];
+        toast(`${ICONE[e.equipe]} <b>${esc(e.personne)}</b> vient de marquer +${e.gain} €`);
+        confettis(innerWidth / 2, 180, 90);
+        const l = [...document.querySelectorAll(".ligne")].find((x) => x.dataset.n === e.personne); if (l) l.classList.add("flash");
+      }
+    }
+  } catch (e) { document.getElementById("maj").textContent = "Données indisponibles"; }
 }
 
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (!b) return;
-  if (b.dataset.e) { etat.equipe = b.dataset.e; location.hash = b.dataset.e; rendu(); }
+  if (b.dataset.e) { etat.equipe = b.dataset.e; location.hash = b.dataset.e; etat.premiere = true; rendu(); }
   if (b.dataset.p) { etat.periode = b.dataset.p; rendu(); }
 });
-["du", "au"].forEach((id) => document.getElementById(id).addEventListener("change", rendu));
-rendu(); charger(); setInterval(charger, 60000);
+["du", "au"].forEach((id) => document.getElementById(id).addEventListener("change", () => rendu()));
+rendu(); charger(); setInterval(charger, 45000);
+setInterval(() => { const a = document.getElementById("accroche"), acc = ACCROCHES[etat.equipe]; a.style.opacity = 0; setTimeout(() => { a.innerHTML = acc[Math.floor(Date.now() / 6000) % acc.length]; a.style.opacity = 1; }, 400); }, 6000);
 </script>
 </body>
 </html>
