@@ -116,6 +116,24 @@ async function lireTable(token, tableId, champs) {
   return lignes;
 }
 
+// Une seule personne = un seul nom. « Team Podmax » et « Ramzi Closer » sont Ramzi ; le champ Closer des
+// contrats ("Peline Closer") et celui des calls ("Peline YILMAZ") designent aussi la meme personne.
+const NOM_CLOSER = {
+  ramzi: "Ramzi",
+  team: "Ramzi", // « Team Podmax »
+  peline: "Peline YILMAZ",
+  rayan: "Rayan AWIDA",
+  ryan: "Ryan Khelil",
+  thibault: "Thibault Ducloux",
+  thibaut: "Thibault Ducloux",
+  hugo: "Hugo Jaillard",
+  fabrice: "Fabrice wamba",
+};
+function nomCloser(brut) {
+  const premier = norm(String(brut || "").trim().split(/\s+/)[0]);
+  return NOM_CLOSER[premier] || String(brut || "").trim();
+}
+
 function packDe(produit) {
   const p = String(produit || "").toLowerCase();
   if (p.includes("pack scale")) return "scale";
@@ -192,8 +210,9 @@ export default async function handler(req, res) {
       const pack = packDe(k.produit);
       const date = jourParis(k.dateSignature);
       if (!pack || !date) continue;
-      const closer = closerDuContrat.get(k._id) || String(k.closerContrat || "").replace(/\s*Closer\s*$/i, "").trim();
-      if (!closer || /\(CP\)/i.test(closer)) continue;
+      const brut = closerDuContrat.get(k._id) || String(k.closerContrat || "").replace(/\s*Closer\s*$/i, "").trim();
+      if (!brut || /\(CP\)/i.test(brut)) continue;
+      const closer = nomCloser(brut);
       const total = k.montantTotal || 0;
       const recu = k.montantRecu || 0;
       evenements.push({
@@ -220,7 +239,7 @@ export default async function handler(req, res) {
       if (String(c.contrats || "").trim()) continue;
       if (c.contactId != null && contactsAvecContrat.has(c.contactId)) continue;
       const date = jourParis(c.jourRdvDt);
-      if (date) followups.push({ personne: c.closer, date });
+      if (date) followups.push({ personne: nomCloser(c.closer), date });
     }
 
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");

@@ -194,6 +194,7 @@ const PERIODES = [
   { id: "semaine", nom: "Semaine" },
   { id: "mois", nom: "Mois" },
   { id: "dernier", nom: "Mois dernier" },
+  { id: "tout", nom: "Tout" },
   { id: "perso", nom: "Perso" },
 ];
 const ACCROCHES = {
@@ -223,6 +224,7 @@ const ecartJours = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.par
 function bornes() {
   const j = aujourdhui(); const d0 = new Date(j + "T00:00:00Z");
   if (etat.periode === "jour") return [j, j];
+  if (etat.periode === "tout") return ["0000-01-01", "9999-12-31"];
   if (etat.periode === "semaine") return [jourMoins(j, (d0.getUTCDay() + 6) % 7), "9999-12-31"];
   if (etat.periode === "mois") return [iso(new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1))), "9999-12-31"];
   if (etat.periode === "dernier") return [iso(new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() - 1, 1))), iso(new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 0)))];
