@@ -55,6 +55,25 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 .btn:hover{color:var(--txt);transform:translateY(-1px)}
 .btn:active{transform:scale(.96)}
 .btn.on{background:linear-gradient(90deg,var(--violet),var(--magenta));color:#fff;border-color:transparent;box-shadow:0 6px 22px rgba(123,47,247,.45)}
+.tete{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.seg{flex-wrap:nowrap;gap:2px;padding:4px;border-radius:999px;background:var(--verre);border:1px solid var(--bord);margin-top:16px}
+.seg .btn{padding:7px 15px;font-size:.78rem}
+.seg .btn:not(.on){background:transparent;border-color:transparent}
+.tabs{gap:4px;border-bottom:1px solid var(--bord);margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto}
+.tabs .btn{border:0;border-bottom:3px solid transparent;border-radius:12px 12px 0 0;background:transparent;padding:12px 20px;font-size:.92rem;color:var(--txt2)}
+.tabs .btn:hover{transform:none;background:rgba(255,255,255,.05)}
+.tabs .btn.on{background:rgba(123,47,247,.14);color:#fff;border-bottom-color:var(--magenta);box-shadow:none}
+.regle{padding:18px 20px;margin-bottom:14px}
+.regle h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--txt2);margin-bottom:12px}
+.rg{display:grid;grid-template-columns:minmax(140px,.7fr) 2.3fr;gap:14px;align-items:stretch}
+.rg-base{border-radius:16px;padding:14px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;justify-content:center;text-align:center}
+.rg-base b{font-size:1.8rem;font-weight:900;line-height:1.1}.rg-base span{font-size:.76rem;color:var(--txt2)}
+.rg-bonus{border-radius:16px;padding:14px;background:rgba(240,185,90,.08);border:1px solid rgba(240,185,90,.4)}
+.rg-t{font-weight:800;font-size:.9rem;color:var(--ambre);margin-bottom:10px}
+.rg-ps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rg-p{text-align:center;border-radius:12px;padding:9px 4px;background:rgba(255,255,255,.06)}
+.rg-p small{display:block;font-size:.7rem;color:var(--txt2)}.rg-p b{font-size:1.15rem;font-weight:900;color:var(--ambre)}
+.rg-n{font-size:.74rem;color:var(--txt2);margin-top:10px;line-height:1.5}
 .perso{display:none;gap:8px;align-items:center;margin:-4px 0 12px;color:var(--txt2);font-size:.8rem}
 .perso.on{display:flex}
 .perso input{background:var(--verre);border:1px solid var(--bord);color:var(--txt);border-radius:10px;padding:6px 10px;font:500 .8rem var(--sans);color-scheme:dark}
@@ -137,7 +156,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 .ligne.op{grid-template-columns:38px 50px minmax(0,1.1fr) minmax(0,2fr) auto;gap:16px;padding:20px 20px 16px}
 .op-av{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:1.15rem;background:rgba(255,255,255,.07);border:1px solid var(--bord)}
 .op-id .nom{font-size:1.1rem}
-.op-bar{min-width:0;padding-top:30px}
+.op-bar{min-width:0}
+.op-lbl{font-size:.74rem;font-weight:800;color:var(--ambre);margin-bottom:38px;text-transform:uppercase;letter-spacing:.06em}.op-lbl small{text-transform:none;letter-spacing:0;font-weight:500;color:var(--txt2)}
 .op-track{position:relative;height:12px;border-radius:99px;background:rgba(255,255,255,.08)}
 .op-track>i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--magenta),var(--violet));transition:width 1.2s cubic-bezier(.2,.9,.2,1) .5s}
 .op-mk{position:absolute;top:-4px;width:3px;height:20px;border-radius:2px;background:var(--ambre);transform:translateX(-50%)}
@@ -197,14 +217,15 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   .accroche{font-size:.82rem;margin-bottom:12px;min-height:2.6em}
 
   /* Periode : chips defilantes sur une ligne */
-  .barre{display:block;margin-bottom:12px}
-  #periodes{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:2px 14px 6px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  #periodes::-webkit-scrollbar{display:none}
-  #periodes .btn{scroll-snap-align:start;flex:0 0 auto;padding:10px 16px;min-height:40px}
+  .tete{display:block}
+  .seg{margin-top:0;margin-bottom:10px;width:100%;justify-content:space-between}
+  .seg .btn{flex:1;padding:9px 4px;min-height:38px;font-size:.74rem}
+  .rg{grid-template-columns:1fr}.rg-base{flex-direction:row;gap:10px;justify-content:center;align-items:baseline}.rg-base b{font-size:1.5rem}
+  .rg-ps{gap:6px}.rg-p b{font-size:1rem}.regle{padding:14px}
   .perso{flex-wrap:wrap}.perso input{min-height:38px}
 
   /* Barre d'onglets en bas */
-  #equipes{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(15,9,28,.96);border-top:1px solid rgba(255,255,255,.1)}
+  #equipes{border-bottom:0;margin:0;overflow:visible;position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(15,9,28,.96);border-top:1px solid rgba(255,255,255,.1)}
   #equipes .btn{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;border-radius:14px;padding:7px 2px 6px;font-size:.62rem;font-weight:700;color:var(--txt2);box-shadow:none;white-space:normal;text-align:center;line-height:1.15;min-height:52px}
   #equipes .btn .ic{margin:0;font-size:1.35rem;line-height:1.1;filter:grayscale(.6);opacity:.8;transition:transform .2s}
   #equipes .btn.on{background:rgba(123,47,247,.28);color:#fff;box-shadow:none}
@@ -236,7 +257,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   .ligne:hover{transform:none;border-color:var(--bord)}
   .ligne:active{background:rgba(255,255,255,.12)}
   .ligne.op{grid-template-columns:30px 40px minmax(0,1fr) auto;grid-template-areas:"rg av id mt" "bar bar bar bar";gap:10px 12px;padding:14px 14px 12px}
-  .ligne.op .rang{grid-area:rg}.ligne.op .op-av{grid-area:av;width:40px;height:40px;font-size:1rem}.ligne.op .op-id{grid-area:id}.ligne.op .montant{grid-area:mt;font-size:1.15rem}.ligne.op .op-bar{grid-area:bar;padding-top:28px}
+  .ligne.op .rang{grid-area:rg}.ligne.op .op-av{grid-area:av;width:40px;height:40px;font-size:1rem}.ligne.op .op-id{grid-area:id}.ligne.op .montant{grid-area:mt;font-size:1.15rem}.ligne.op .op-bar{grid-area:bar}.op-lbl{margin-bottom:34px}
   .op-badge{font-size:.72rem;padding:2px 8px;top:-30px}
   .ligne .montant{font-size:1.05rem;max-width:104px;line-height:1.2}
   .ligne .montant small{font-size:.56rem;margin-top:3px}
@@ -267,16 +288,16 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 
 <div class="wrap">
   <div class="top"><img src="assets/podmax-logo-blanc.png" alt="PodMax"><div class="live"><b></b><span id="maj">En direct</span></div></div>
-  <h1>L’<em>Arène</em> PodMax</h1>
-  <p class="accroche" id="accroche"></p>
-
-  <div class="barre">
-    <div class="grp" id="equipes"></div>
-    <div class="grp" id="periodes"></div>
+  <div class="tete">
+    <div><h1>L’<em>Arène</em> PodMax</h1>
+    <p class="accroche" id="accroche"></p></div>
+    <div class="grp seg" id="periodes"></div>
   </div>
   <div class="perso" id="perso">Du <input type="date" id="du"> au <input type="date" id="au"></div>
+  <div class="grp tabs" id="equipes"></div>
 
   <div class="kpis" id="kpis"></div>
+  <div id="regle"></div>
   <div class="carte record" id="record"></div>
   <div id="zone"></div>
   <div id="legende"></div>
@@ -297,8 +318,6 @@ const PERIODES = [
   { id: "jour", nom: "Aujourd’hui" },
   { id: "semaine", nom: "Semaine" },
   { id: "mois", nom: "Mois" },
-  { id: "dernier", nom: "Mois dernier" },
-  { id: "tout", nom: "Tout" },
   { id: "perso", nom: "Perso" },
 ];
 const ACCROCHES = {
@@ -419,21 +438,23 @@ function dateLisible(d) {
 }
 
 // Ligne opérateur : barre de progression avec jalons et récompenses (bonus du mois).
-function ligneOp(p, i, total) {
+function ligneOp(p, i, total, ecart, pctLead) {
   const max = PALIERS_OP[PALIERS_OP.length - 1][0], nb = p.palier.nb;
   const mk = PALIERS_OP.map(([c, m], k) => {
     const pos = c / max * 100, ok = nb >= c, fin = k === PALIERS_OP.length - 1;
-    return `<span class="op-mk ${ok ? "ok" : ""}" style="left:${pos}%"></span><span class="op-badge ${ok ? "ok" : ""} ${fin ? "fin" : ""}" style="left:${pos}%">+${m} €</span>`;
+    return `<span class="op-mk ${ok ? "ok" : ""}" style="left:${pos}%"></span><span class="op-badge ${ok ? "ok" : ""} ${fin ? "fin" : ""}" style="left:${pos}%">🎁 ${m} €</span>`;
   }).join("");
-  const reste = Math.max(0, max - nb), s = (n) => (n > 1 ? "s" : "");
+  const s = (n) => (n > 1 ? "s" : ""), sv = p.palier.suivant;
   return `<div class="carte ligne op" data-n="${esc(p.nom)}" style="--i:${i}">
     <div class="rang ${i < 3 ? "m" + (i + 1) : ""}">${i + 1}</div>
     <div class="op-av">${esc(p.nom.charAt(0).toUpperCase())}</div>
     <div class="op-id"><div class="nom">${esc(p.nom)} <span class="niv" style="color:${p.niveau.couleur}" title="Niveau carrière (cumul à vie)">🏅 ${p.niveau.ico} ${p.niveau.nom}</span>${p.flamme >= 2 ? ` <span class="flamme">🔥 ${p.flamme} j</span>` : ""}</div>
-      <div class="meta">${nb} call${s(nb)} présent${s(nb)} ce mois · ${p.nb} sur la période</div></div>
-    <div class="op-bar"><div class="op-track"><i data-w="${Math.min(100, nb / max * 100)}"></i>${mk}</div>
-      <div class="op-foot"><span><b>${nb}</b> / ${max}</span><span>${reste ? `Encore <b>${reste}</b>` : "Palier max 👑"}</span></div></div>
-    <div class="montant">${eur(total)}<small>${p.palier.acquis ? `dont bonus ${eur(p.palier.acquis)} ce mois` : "total"}</small></div></div>`;
+      <div class="meta">${p.nb} call${s(p.nb)} présent${s(p.nb)} sur la période · ${nb} ce mois</div>
+      <div class="piste"><i class="v" data-w="${pctLead}"></i></div>
+      <div class="ecart">${ecart}</div></div>
+    <div class="op-bar"><div class="op-lbl">🎁 Bonus du mois <small>(en plus des 30 € / call)</small></div><div class="op-track"><i data-w="${Math.min(100, nb / max * 100)}"></i>${mk}</div>
+      <div class="op-foot"><span>${p.palier.acquis ? `🎁 Bonus acquis : <b>${eur(p.palier.acquis)}</b>` : `<b>${nb}</b> call${s(nb)} ce mois`}</span><span>${sv ? `Encore <b>${p.palier.reste}</b> call${s(p.palier.reste)} → 🎁 <b>${sv[1]} €</b>` : "Palier max atteint 👑"}</span></div></div>
+    <div class="montant">${eur(total)}<small>${p.palier.acquis ? `+ 🎁 ${eur(p.palier.acquis)} de bonus ce mois` : "gains calls"}</small></div></div>`;
 }
 
 function rendu(animer = true) {
@@ -455,6 +476,23 @@ function rendu(animer = true) {
     : [[totN, eq.unite, (n) => Math.round(n)], [totV, "Gains validés", eur], [rang.length, "En compétition", (n) => Math.round(n)]];
   document.getElementById("kpis").innerHTML = kp.map((k) => `<div class="carte kpi"><b data-v="${k[0]}">0</b><small>${k[1]}</small></div>`).join("");
   document.querySelectorAll("#kpis b").forEach((b, i) => compte(b, kp[i][0], kp[i][2]));
+
+  // Carte « Comment tu gagnes » : règle de rémunération en clair
+  const rg = document.getElementById("regle");
+  if (etat.equipe === "operateurs") {
+    rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg">
+      <div class="rg-base"><b>30 €</b><span>par call présent</span></div>
+      <div class="rg-bonus"><div class="rg-t">🎁 + Bonus mensuel selon ton nombre de calls présents dans le mois</div>
+        <div class="rg-ps">${PALIERS_OP.map(([c, m]) => `<div class="rg-p"><small>${c} calls</small><b>🎁 ${m} €</b></div>`).join("")}</div>
+        <div class="rg-n">Le bonus s’ajoute aux 30 € par call : c’est le montant du <b>plus haut palier atteint</b> (non cumulé). Compteur remis à zéro le 1er du mois, bonus acquis dès le palier atteint.</div></div></div></div>`;
+  } else if (closers) {
+    rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg"><div class="rg-base"><b>130 – 300 €</b><span>par contrat</span></div>
+      <div class="rg-bonus"><div class="rg-ps"><div class="rg-p"><small>Scale</small><b>300 €</b></div><div class="rg-p"><small>Test</small><b>225 €</b></div><div class="rg-p"><small>Essentiel</small><b>130 €</b></div><div class="rg-p"><small>Validation</small><b>Soldé</b></div></div>
+        <div class="rg-n">Par nouveau contrat, daté à la signature, <b>validé quand il est soldé en totalité</b>.</div></div></div></div>`;
+  } else {
+    rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg"><div class="rg-base"><b>30 €</b><span>par call présent</span></div>
+      <div class="rg-bonus"><div class="rg-n" style="margin:0">Chaque call au statut <b>Honoré</b> te rapporte 30 €, validés dès que le call est honoré.</div></div></div></div>`;
+  }
 
   // Record du jour : meilleur jour de l'equipe vs aujourd'hui
   const parJour = {};
@@ -511,7 +549,6 @@ function rendu(animer = true) {
 
     const max = Math.max(...rang.map(gt), 1);
     liste.innerHTML = rang.map((p, i) => {
-      if (etat.equipe === "operateurs") return ligneOp(p, i, gt(p));
       let ecart = "";
       if (i > 0) {
         const diff = gt(rang[i - 1]) - gt(p);
@@ -520,6 +557,7 @@ function rendu(animer = true) {
         const diff = gt(p) - gt(rang[1]);
         ecart = `👑 ${eur(diff)} d’avance sur ${esc(rang[1].nom)}. Ne lâche rien.`;
       }
+      if (etat.equipe === "operateurs") return ligneOp(p, i, gt(p), ecart, gt(p) / max * 100);
       const extra = closers ? `${p.bloques ? ` · 🔒 ${p.bloques} à solder` : ""}${p.followups ? ` · 🔔 ${p.followups} follow-up${p.followups > 1 ? "s" : ""}` : ""}` : "";
       const barre = closers
         ? `<div class="piste"><i class="v" data-w="${p.valide / max * 100}"></i><i class="p" data-w="${p.attente / max * 100}"></i></div>`
@@ -546,7 +584,7 @@ function rendu(animer = true) {
   document.getElementById("pied").innerHTML = closers
     ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, <b>validé quand le contrat est soldé en totalité</b>.<br>🏅 Niveau carrière = gains cumulés depuis le début"
     : etat.equipe === "operateurs"
-    ? "30 € par call présent (statut Honoré), validés dès que le call est honoré. <b>Bonus du mois</b> : 3 calls → 30 € · 6 → 90 € · 10 → 200 € · 15 → 400 € (remis à zéro le 1er, acquis dès le palier atteint).<br>🏅 Niveau carrière = gains cumulés depuis le début."
+    ? "Le bonus du mois est affiché séparément et s’ajoute aux gains des calls.<br>🏅 Niveau carrière = gains cumulés depuis le début."
     : "30 € par call présent (statut Honoré), validés dès que le call est honoré.<br>🏅 Niveau carrière = gains cumulés depuis le début.";
 
   const lignes = EQUIPES.find((e) => e.id === etat.equipe);
