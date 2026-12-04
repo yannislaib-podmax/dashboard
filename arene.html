@@ -134,6 +134,20 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 .xp{height:5px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:7px;overflow:hidden}
 .xp i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet2),var(--magenta));width:0;transition:width 1.2s ease .8s}
 .xpt{font-size:.66rem;color:var(--txt2);margin-top:3px}
+.ligne.op{grid-template-columns:38px 50px minmax(0,1.1fr) minmax(0,2fr) auto;gap:16px;padding:20px 20px 16px}
+.op-av{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:1.15rem;background:rgba(255,255,255,.07);border:1px solid var(--bord)}
+.op-id .nom{font-size:1.1rem}
+.op-bar{min-width:0;padding-top:30px}
+.op-track{position:relative;height:12px;border-radius:99px;background:rgba(255,255,255,.08)}
+.op-track>i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--magenta),var(--violet));transition:width 1.2s cubic-bezier(.2,.9,.2,1) .5s}
+.op-mk{position:absolute;top:-4px;width:3px;height:20px;border-radius:2px;background:var(--ambre);transform:translateX(-50%)}
+.op-mk.ok{background:var(--vert)}
+.op-badge{position:absolute;top:-34px;transform:translateX(-50%);font-weight:800;font-size:.82rem;padding:3px 10px;border-radius:9px;white-space:nowrap;color:var(--ambre);background:rgba(240,185,90,.12);border:1px solid rgba(240,185,90,.55)}
+.op-badge.ok{color:#06281a;background:var(--vert);border-color:var(--vert)}
+.op-badge.fin{transform:translateX(-100%)}
+.op-foot{display:flex;justify-content:space-between;margin-top:8px;font-size:.78rem;color:var(--txt2)}.op-foot b{color:var(--txt)}
+.ligne.op .montant{color:var(--vert);font-size:1.5rem}.ligne.op .montant small{max-width:130px;margin-left:auto}
+.bonus{font-size:.78rem;margin-top:8px;color:var(--txt2)}.bonus b{color:var(--vert);font-weight:800}
 .leg{display:flex;gap:14px;color:var(--txt2);font-size:.72rem;margin:0 0 10px;flex-wrap:wrap}
 .leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .leg .lv::before{background:var(--vert)}.leg .lp::before{background:var(--violet2)}
@@ -212,7 +226,6 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   .avatar{width:44px;height:44px;font-size:1rem;border-width:2px}
   .pod.r1 .avatar{width:56px;height:56px;font-size:1.3rem;animation:none}
   .pod .nom{font-size:.76rem;line-height:1.2}
-  .pod .nc{display:none}
   .niv{font-size:.58rem;padding:3px 8px}
   .pod .sub{font-size:.62rem}
   .pod .gain{font-size:.98rem}.pod.r1 .gain{font-size:1.2rem}
@@ -222,6 +235,9 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   .ligne{grid-template-columns:30px 1fr auto;gap:10px;padding:13px;animation-duration:.35s;animation-delay:calc(var(--i)*.035s + .1s);transform:translateY(12px)}
   .ligne:hover{transform:none;border-color:var(--bord)}
   .ligne:active{background:rgba(255,255,255,.12)}
+  .ligne.op{grid-template-columns:30px 40px minmax(0,1fr) auto;grid-template-areas:"rg av id mt" "bar bar bar bar";gap:10px 12px;padding:14px 14px 12px}
+  .ligne.op .rang{grid-area:rg}.ligne.op .op-av{grid-area:av;width:40px;height:40px;font-size:1rem}.ligne.op .op-id{grid-area:id}.ligne.op .montant{grid-area:mt;font-size:1.15rem}.ligne.op .op-bar{grid-area:bar;padding-top:28px}
+  .op-badge{font-size:.72rem;padding:2px 8px;top:-30px}
   .ligne .montant{font-size:1.05rem;max-width:104px;line-height:1.2}
   .ligne .montant small{font-size:.56rem;margin-top:3px}
   .ligne .rang{align-self:start}
@@ -323,6 +339,18 @@ function bornes() {
 const NIVEAUX_MOIS = NIVEAUX.map((n, i) => [[0, 150, 300, 600, 1050, 1500, 2400][i], n[1], n[2], n[3]]);
 // Opérateurs / setters / callers (30 € par call présent) : carrière = 10 / 30 / 70 / 150 / 300 / 600 calls.
 const NIVEAUX_CARRIERE_CALLS = NIVEAUX.map((n, i) => [[0, 300, 900, 2100, 4500, 9000, 18000][i], n[1], n[2], n[3]]);
+// Opérateurs studio : bonus fixe par palier de calls présents dans le mois (remis à zéro le 1er, acquis dès atteint).
+const PALIERS_OP = [[3, 30], [6, 90], [10, 200], [15, 400]];
+function palierOp(nb) {
+  let acquis = 0, i = -1; PALIERS_OP.forEach((p, k) => { if (nb >= p[0]) { acquis = p[1]; i = k; } });
+  const suiv = PALIERS_OP[i + 1], deb = i >= 0 ? PALIERS_OP[i][0] : 0;
+  return { nb, acquis, suivant: suiv || null, reste: suiv ? suiv[0] - nb : 0, pct: suiv ? (nb - deb) / (suiv[0] - deb) : 1 };
+}
+function bonusOpMois() { // { personne: nb calls présents ce mois }
+  const d0 = aujourdhui().slice(0, 7) + "-01", n = {};
+  for (const e of etat.evenements) if (e.equipe === "operateurs" && e.date >= d0 && e.date <= aujourdhui()) n[e.personne] = (n[e.personne] || 0) + 1;
+  return n;
+}
 const NIVEAUX_CARRIERE_CLOSER = NIVEAUX.map((n, i) => [[0, 1500, 6000, 15000, 30000, 60000, 120000][i], n[1], n[2], n[3]]);
 function niveauDe(total, echelle = NIVEAUX) {
   let i = 0; echelle.forEach((n, k) => { if (total >= n[0]) i = k; });
@@ -367,12 +395,13 @@ function classement() {
   for (const e of etat.evenements) if (e.equipe === "closers" && !e.valide) (bloque[e.personne] = bloque[e.personne] || []).push(e);
   const debutMois = aujourdhui().slice(0, 7) + "-01"; const moisTot = {};
   for (const e of etat.evenements) if (e.equipe === etat.equipe && e.date >= debutMois && e.date <= aujourdhui()) moisTot[e.personne] = (moisTot[e.personne] || 0) + e.gain;
+  const opMois = etat.equipe === "operateurs" ? bonusOpMois() : {};
   for (const p of par.values()) {
     const t = toutes.get(p.nom); p.flamme = flamme(t.dates);
     const closer = etat.equipe === "closers"; // closers : paliers du mois = ancienne échelle carrière, carrière x10
     p.niveau = niveauDe(t.total, closer ? NIVEAUX_CARRIERE_CLOSER : NIVEAUX_CARRIERE_CALLS);
-    p.niveauMois = niveauDe(moisTot[p.nom] || 0, closer ? NIVEAUX : NIVEAUX_MOIS);
     p.followups = fu[p.nom] || 0; p.bloques = (bloque[p.nom] || []).length;
+    if (etat.equipe === "operateurs") p.palier = palierOp(opMois[p.nom] || 0);
   }
   return [...par.values()].sort((x, y) => (y.valide + y.attente) - (x.valide + x.attente) || y.nb - x.nb);
 }
@@ -389,6 +418,24 @@ function dateLisible(d) {
   return new Date(d + "T00:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
+// Ligne opérateur : barre de progression avec jalons et récompenses (bonus du mois).
+function ligneOp(p, i, total) {
+  const max = PALIERS_OP[PALIERS_OP.length - 1][0], nb = p.palier.nb;
+  const mk = PALIERS_OP.map(([c, m], k) => {
+    const pos = c / max * 100, ok = nb >= c, fin = k === PALIERS_OP.length - 1;
+    return `<span class="op-mk ${ok ? "ok" : ""}" style="left:${pos}%"></span><span class="op-badge ${ok ? "ok" : ""} ${fin ? "fin" : ""}" style="left:${pos}%">+${m} €</span>`;
+  }).join("");
+  const reste = Math.max(0, max - nb), s = (n) => (n > 1 ? "s" : "");
+  return `<div class="carte ligne op" data-n="${esc(p.nom)}" style="--i:${i}">
+    <div class="rang ${i < 3 ? "m" + (i + 1) : ""}">${i + 1}</div>
+    <div class="op-av">${esc(p.nom.charAt(0).toUpperCase())}</div>
+    <div class="op-id"><div class="nom">${esc(p.nom)} <span class="niv" style="color:${p.niveau.couleur}" title="Niveau carrière (cumul à vie)">🏅 ${p.niveau.ico} ${p.niveau.nom}</span>${p.flamme >= 2 ? ` <span class="flamme">🔥 ${p.flamme} j</span>` : ""}</div>
+      <div class="meta">${nb} call${s(nb)} présent${s(nb)} ce mois · ${p.nb} sur la période</div></div>
+    <div class="op-bar"><div class="op-track"><i data-w="${Math.min(100, nb / max * 100)}"></i>${mk}</div>
+      <div class="op-foot"><span><b>${nb}</b> / ${max}</span><span>${reste ? `Encore <b>${reste}</b>` : "Palier max 👑"}</span></div></div>
+    <div class="montant">${eur(total)}<small>${p.palier.acquis ? `dont bonus ${eur(p.palier.acquis)} ce mois` : "total"}</small></div></div>`;
+}
+
 function rendu(animer = true) {
   const eq = EQUIPES.find((e) => e.id === etat.equipe);
   const closers = etat.equipe === "closers";
@@ -400,8 +447,11 @@ function rendu(animer = true) {
   const totV = rang.reduce((t, p) => t + p.valide, 0), totA = rang.reduce((t, p) => t + p.attente, 0), totN = rang.reduce((t, p) => t + p.nb, 0);
 
   // KPIs
+  const bonusTot = Object.values(bonusOpMois()).reduce((t, n) => t + palierOp(n).acquis, 0);
   const kp = closers
     ? [[totN, eq.unite, (n) => Math.round(n)], [totV, "Validé · soldé", eur], [totV + totA, "Projection", eur]]
+    : etat.equipe === "operateurs"
+    ? [[totN, eq.unite, (n) => Math.round(n)], [totV, "Gains validés", eur], [bonusTot, "Bonus acquis ce mois", eur]]
     : [[totN, eq.unite, (n) => Math.round(n)], [totV, "Gains validés", eur], [rang.length, "En compétition", (n) => Math.round(n)]];
   document.getElementById("kpis").innerHTML = kp.map((k) => `<div class="carte kpi"><b data-v="${k[0]}">0</b><small>${k[1]}</small></div>`).join("");
   document.querySelectorAll("#kpis b").forEach((b, i) => compte(b, kp[i][0], kp[i][2]));
@@ -455,13 +505,13 @@ function rendu(animer = true) {
       <div class="avatar">${esc(p.nom.charAt(0).toUpperCase())}</div>
       <div class="nom">${esc(p.nom)}</div>
       <div class="niv nc" style="color:${p.niveau.couleur}" title="Niveau carrière">🏅 ${p.niveau.ico} ${p.niveau.nom}</div>
-      <div class="niv" style="color:${p.niveauMois.couleur}" title="Niveau du mois">📅 ${p.niveauMois.ico} ${p.niveauMois.nom}</div>
       <div class="sub">${sub(p)}</div>
       <div class="gain" data-g="${gt(p)}">0 €</div></div>`).join("");
     pod.querySelectorAll(".gain").forEach((g) => compte(g, Number(g.dataset.g), eur, 1500));
 
     const max = Math.max(...rang.map(gt), 1);
     liste.innerHTML = rang.map((p, i) => {
+      if (etat.equipe === "operateurs") return ligneOp(p, i, gt(p));
       let ecart = "";
       if (i > 0) {
         const diff = gt(rang[i - 1]) - gt(p);
@@ -478,11 +528,10 @@ function rendu(animer = true) {
       return `<div class="carte ligne" data-n="${esc(p.nom)}" style="--i:${i}">
         <div class="rang ${i < 3 ? "m" + (i + 1) : ""}">${i + 1}</div>
         <div>
-          <div class="nom">${esc(p.nom)} <span class="niv" style="color:${p.niveau.couleur}" title="Niveau carrière (cumul à vie)">🏅 ${p.niveau.ico} ${p.niveau.nom}</span><span class="niv" style="color:${p.niveauMois.couleur}" title="Niveau du mois (remis à zéro le 1er)">📅 ${p.niveauMois.ico} ${p.niveauMois.nom}</span>${p.flamme >= 2 ? `<span class="flamme">🔥 ${p.flamme} jours d’affilée</span>` : ""}</div>
+          <div class="nom">${esc(p.nom)} <span class="niv" style="color:${p.niveau.couleur}" title="Niveau carrière (cumul à vie)">🏅 ${p.niveau.ico} ${p.niveau.nom}</span>${p.flamme >= 2 ? `<span class="flamme">🔥 ${p.flamme} jours d’affilée</span>` : ""}</div>
           <div class="meta">${sub(p)}${extra}</div>
           ${barre}
           <div class="ecart">${ecart}</div>
-          ${p.niveauMois.suivant ? `<div class="xp"><i data-w="${Math.min(100, p.niveauMois.pct * 100)}"></i></div><div class="xpt">📅 Ce mois : ${eur(p.niveauMois.reste)} avant ${p.niveauMois.suivant}</div>` : `<div class="xpt">📅 Niveau du mois maximum 👑</div>`}
           ${p.niveau.suivant ? `<div class="xp"><i data-w="${Math.min(100, p.niveau.pct * 100)}"></i></div><div class="xpt">🏅 Carrière : ${eur(p.niveau.reste)} avant ${p.niveau.suivant}</div>` : `<div class="xpt">🏅 Niveau carrière maximum 👑</div>`}
         </div>
         <div class="montant">${droite}</div></div>`;
@@ -495,8 +544,10 @@ function rendu(animer = true) {
   document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat · ${eq.nom.replace(/^\S+\s/, "")}</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? `signe un pack ${PACK_NOM[e.type]}` : "décroche un call présent"}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
 
   document.getElementById("pied").innerHTML = closers
-    ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, <b>validé quand le contrat est soldé en totalité</b>.<br>🏅 Niveau carrière = gains cumulés depuis le début · 📅 Niveau du mois = remis à zéro le 1er de chaque mois."
-    : "30 € par call présent (statut Honoré), validés dès que le call est honoré.<br>🏅 Niveau carrière = gains cumulés depuis le début · 📅 Niveau du mois = remis à zéro le 1er de chaque mois.";
+    ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, <b>validé quand le contrat est soldé en totalité</b>.<br>🏅 Niveau carrière = gains cumulés depuis le début"
+    : etat.equipe === "operateurs"
+    ? "30 € par call présent (statut Honoré), validés dès que le call est honoré. <b>Bonus du mois</b> : 3 calls → 30 € · 6 → 90 € · 10 → 200 € · 15 → 400 € (remis à zéro le 1er, acquis dès le palier atteint).<br>🏅 Niveau carrière = gains cumulés depuis le début."
+    : "30 € par call présent (statut Honoré), validés dès que le call est honoré.<br>🏅 Niveau carrière = gains cumulés depuis le début.";
 
   const lignes = EQUIPES.find((e) => e.id === etat.equipe);
   const acc = ACCROCHES[etat.equipe]; document.getElementById("accroche").innerHTML = acc[Math.floor(Date.now() / 6000) % acc.length];
