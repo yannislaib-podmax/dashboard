@@ -65,7 +65,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 .tabs .btn.on{background:rgba(123,47,247,.14);color:#fff;border-bottom-color:var(--magenta);box-shadow:none}
 .regle{padding:18px 20px;margin-bottom:14px}
 .regle h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--txt2);margin-bottom:12px}
-.rg{display:grid;grid-template-columns:minmax(140px,.7fr) 2.3fr;gap:14px;align-items:stretch}
+.rg{display:grid;grid-template-columns:minmax(140px,.7fr) auto 2.3fr;gap:14px;align-items:stretch}
+.rg-plus{display:grid;place-items:center;font-size:3rem;font-weight:900;line-height:1;color:var(--violet2);text-shadow:0 0 24px rgba(155,107,255,.7)}
 .rg-base{border-radius:16px;padding:14px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;justify-content:center;text-align:center}
 .rg-base b{font-size:1.8rem;font-weight:900;line-height:1.1}.rg-base span{font-size:.76rem;color:var(--txt2)}
 .rg-bonus{border-radius:16px;padding:14px;background:rgba(240,185,90,.08);border:1px solid rgba(240,185,90,.4)}
@@ -220,7 +221,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   .tete{display:block}
   .seg{margin-top:0;margin-bottom:10px;width:100%;justify-content:space-between}
   .seg .btn{flex:1;padding:9px 4px;min-height:38px;font-size:.74rem}
-  .rg{grid-template-columns:1fr}.rg-base{flex-direction:row;gap:10px;justify-content:center;align-items:baseline}.rg-base b{font-size:1.5rem}
+  .rg{grid-template-columns:1fr;gap:6px}.rg-plus{font-size:2.2rem}.rg-base{flex-direction:row;gap:10px;justify-content:center;align-items:baseline}.rg-base b{font-size:1.5rem}
   .rg-ps{gap:6px}.rg-p b{font-size:1rem}.regle{padding:14px}
   .perso{flex-wrap:wrap}.perso input{min-height:38px}
 
@@ -296,9 +297,9 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   <div class="perso" id="perso">Du <input type="date" id="du"> au <input type="date" id="au"></div>
   <div class="grp tabs" id="equipes"></div>
 
+  <div class="carte record" id="record"></div>
   <div class="kpis" id="kpis"></div>
   <div id="regle"></div>
-  <div class="carte record" id="record"></div>
   <div id="zone"></div>
   <div id="legende"></div>
   <div class="podium" id="podium"></div>
@@ -360,6 +361,11 @@ const NIVEAUX_MOIS = NIVEAUX.map((n, i) => [[0, 150, 300, 600, 1050, 1500, 2400]
 const NIVEAUX_CARRIERE_CALLS = NIVEAUX.map((n, i) => [[0, 300, 900, 2100, 4500, 9000, 18000][i], n[1], n[2], n[3]]);
 // Opérateurs studio : bonus fixe par palier de calls présents dans le mois (remis à zéro le 1er, acquis dès atteint).
 const PALIERS_OP = [[3, 30], [6, 90], [10, 200], [15, 400]];
+// Effectif affiché même sans aucun résultat (à compléter à la main : un nom par personne, par équipe).
+const EFFECTIF = { operateurs: ["Beno", "Seidi", "Maxime", "Djamel", "Joachim", "Julien", "Baki"], closers: [], setters: [], callers: [] };
+// Commissions sur ventes saisies en dur (pas issues de la data) : prénom en minuscules -> montant en €, à mettre à jour à la main.
+const COMMISSIONS_OP = { seidi: 150, maxime: 150 };
+const commissionOp = (nom) => COMMISSIONS_OP[nom.trim().split(/\s+/)[0].toLowerCase()] || 0;
 function palierOp(nb) {
   let acquis = 0, i = -1; PALIERS_OP.forEach((p, k) => { if (nb >= p[0]) { acquis = p[1]; i = k; } });
   const suiv = PALIERS_OP[i + 1], deb = i >= 0 ? PALIERS_OP[i][0] : 0;
@@ -400,6 +406,11 @@ function classement() {
     t.total += e.gain; t.dates.push(e.date); toutes.set(e.personne, t);
   }
   const par = new Map();
+  // Tout le monde reste au classement, même à 0 sur la période : on part de tous ceux qui ont déjà marqué.
+  for (const nom of toutes.keys()) par.set(nom, { nom, nb: 0, valide: 0, attente: 0, packs: {} });
+  // Liste fixe : ceux qui n'ont encore aucun call (donc absents d'Airtable) sont affichés quand même, à 0.
+  const prenom = (n) => n.trim().split(/\s+/)[0].toLowerCase();
+  for (const nom of EFFECTIF[etat.equipe] || []) if (![...par.keys()].some((k) => prenom(k) === prenom(nom))) par.set(nom, { nom, nb: 0, valide: 0, attente: 0, packs: {} });
   for (const e of etat.evenements) {
     if (e.equipe !== etat.equipe || e.date < a || e.date > b) continue;
     const p = par.get(e.personne) || { nom: e.personne, nb: 0, valide: 0, attente: 0, packs: {} };
@@ -416,13 +427,13 @@ function classement() {
   for (const e of etat.evenements) if (e.equipe === etat.equipe && e.date >= debutMois && e.date <= aujourdhui()) moisTot[e.personne] = (moisTot[e.personne] || 0) + e.gain;
   const opMois = etat.equipe === "operateurs" ? bonusOpMois() : {};
   for (const p of par.values()) {
-    const t = toutes.get(p.nom); p.flamme = flamme(t.dates);
+    const t = toutes.get(p.nom) || { total: 0, dates: [] }; p.flamme = flamme(t.dates);
     const closer = etat.equipe === "closers"; // closers : paliers du mois = ancienne échelle carrière, carrière x10
     p.niveau = niveauDe(t.total, closer ? NIVEAUX_CARRIERE_CLOSER : NIVEAUX_CARRIERE_CALLS);
     p.followups = fu[p.nom] || 0; p.bloques = (bloque[p.nom] || []).length;
     if (etat.equipe === "operateurs") p.palier = palierOp(opMois[p.nom] || 0);
   }
-  return [...par.values()].sort((x, y) => (y.valide + y.attente) - (x.valide + x.attente) || y.nb - x.nb);
+  return [...par.values()].sort((x, y) => (y.valide + y.attente) - (x.valide + x.attente) || y.nb - x.nb || x.nom.localeCompare(y.nom, "fr"));
 }
 
 function compte(el, vers, fmt = (n) => Math.round(n).toLocaleString("fr-FR"), duree = 1100) {
@@ -454,7 +465,7 @@ function ligneOp(p, i, total, ecart, pctLead) {
       <div class="ecart">${ecart}</div></div>
     <div class="op-bar"><div class="op-lbl">🎁 Bonus du mois <small>(en plus des 30 € / call)</small></div><div class="op-track"><i data-w="${Math.min(100, nb / max * 100)}"></i>${mk}</div>
       <div class="op-foot"><span>${p.palier.acquis ? `🎁 Bonus acquis : <b>${eur(p.palier.acquis)}</b>` : `<b>${nb}</b> call${s(nb)} ce mois`}</span><span>${sv ? `Encore <b>${p.palier.reste}</b> call${s(p.palier.reste)} → 🎁 <b>${sv[1]} €</b>` : "Palier max atteint 👑"}</span></div></div>
-    <div class="montant">${eur(total)}<small>${p.palier.acquis ? `+ 🎁 ${eur(p.palier.acquis)} de bonus ce mois` : "gains calls"}</small></div></div>`;
+    <div class="montant">${eur(total)}<small>${p.palier.acquis ? `+ 🎁 ${eur(p.palier.acquis)} de bonus ce mois` : "gains calls"}${commissionOp(p.nom) ? `<br>+ 💼 ${eur(commissionOp(p.nom))} de commission sur ventes (mois dernier)` : ""}</small></div></div>`;
 }
 
 function rendu(animer = true) {
@@ -482,7 +493,8 @@ function rendu(animer = true) {
   if (etat.equipe === "operateurs") {
     rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg">
       <div class="rg-base"><b>30 €</b><span>par call présent</span></div>
-      <div class="rg-bonus"><div class="rg-t">🎁 + Bonus mensuel selon ton nombre de calls présents dans le mois</div>
+      <div class="rg-plus">+</div>
+      <div class="rg-bonus"><div class="rg-t">🎁 Bonus mensuel selon ton nombre de calls présents dans le mois</div>
         <div class="rg-ps">${PALIERS_OP.map(([c, m]) => `<div class="rg-p"><small>${c} calls</small><b>🎁 ${m} €</b></div>`).join("")}</div>
         <div class="rg-n">Le bonus s’ajoute aux 30 € par call : c’est le montant du <b>plus haut palier atteint</b> (non cumulé). Compteur remis à zéro le 1er du mois, bonus acquis dès le palier atteint.</div></div></div></div>`;
   } else if (closers) {
