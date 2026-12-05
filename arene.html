@@ -383,6 +383,8 @@ function objectifDuMois(mois) {
 // Closers exclus de la division des parts (prénoms, sans accents ni casse). À modifier ici.
 const EXCLUS_PARTS = ["thibault", "thibaut", "ramzi", "rayan", "ryan"];
 const prenomNorm = (s) => String(s || "").trim().split(/\s+/)[0].normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Closers exclus : retirés du classement, du bonus et de la division des parts (leur cash compte toujours dans l'objectif d'équipe).
+const exclu = (nom) => etat.equipe === "closers" && EXCLUS_PARTS.includes(prenomNorm(nom));
 // Closers actifs (call de vente honoré sur 30 jours) hors exclus ; 4 si l'API ne répond pas.
 const nbClosers = () => (etat.closersActifs.length ? Math.max(1, etat.closersActifs.filter((n) => !EXCLUS_PARTS.includes(prenomNorm(n))).length) : 4);
 function paliersClosers() {
@@ -405,7 +407,7 @@ function palierOp(nb) {
 function bonusOpMois() { // { personne: nb calls présents ce mois }
   const d0 = aujourdhui().slice(0, 7) + "-01", n = {};
   if (etat.equipe === "closers") { // cash reçu ce mois (date du paiement)
-    for (const e of etat.encaissements) if (e.date >= d0 && e.date <= aujourdhui()) n[e.personne] = (n[e.personne] || 0) + e.montant;
+    for (const e of etat.encaissements) if (e.date >= d0 && e.date <= aujourdhui() && !exclu(e.personne)) n[e.personne] = (n[e.personne] || 0) + e.montant;
     return n;
   }
   for (const e of etat.evenements) if (e.equipe === etat.equipe && e.date >= d0 && e.date <= aujourdhui()) n[e.personne] = (n[e.personne] || 0) + 1;
@@ -469,7 +471,7 @@ function classement() {
     p.followups = fu[p.nom] || 0; p.bloques = (bloque[p.nom] || []).length;
     if (bonusActif()) p.palier = palierOp(opMois[p.nom] || 0);
   }
-  return [...par.values()].sort((x, y) => (y.valide + y.attente) - (x.valide + x.attente) || y.nb - x.nb || x.nom.localeCompare(y.nom, "fr"));
+  return [...par.values()].filter((p) => !exclu(p.nom)).sort((x, y) => (y.valide + y.attente) - (x.valide + x.attente) || y.nb - x.nb || x.nom.localeCompare(y.nom, "fr"));
 }
 
 function compte(el, vers, fmt = (n) => Math.round(n).toLocaleString("fr-FR"), duree = 1100) {
@@ -595,7 +597,7 @@ function rendu(animer = true) {
   requestAnimationFrame(() => setTimeout(() => document.querySelectorAll("[data-w]").forEach((el) => (el.style.width = el.dataset.w + "%")), 60));
 
   // Fil des derniers coups d'eclat (toutes equipes)
-  const derniers = etat.evenements.filter((e) => e.equipe === etat.equipe).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  const derniers = etat.evenements.filter((e) => e.equipe === etat.equipe && !exclu(e.personne)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat · ${eq.nom.replace(/^\S+\s/, "")}</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? `signe un pack ${PACK_NOM[e.type]}` : (e.equipe === "operateurs" ? "décroche un call" : "décroche un call présent")}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
 
   document.getElementById("pied").innerHTML = closers
