@@ -374,7 +374,7 @@ function objectifDuMois(mois) {
   if (mois < DEBUT_OBJECTIFS) return 0;
   let i = 0, m = DEBUT_OBJECTIFS;
   while (m < mois) {
-    const cash = etat.encaissements.filter((e) => e.date.slice(0, 7) === m).reduce((t, e) => t + e.montant, 0); // cash reçu pendant le mois
+    const cash = etat.encaissements.filter((e) => e.date.slice(0, 7) === m && !EXCLUS_PARTS.includes(prenomNorm(e.personne))).reduce((t, e) => t + e.montant, 0); // cash reçu pendant le mois
     if (cash >= ETAPES_OBJECTIF[i]) i = Math.min(i + 1, ETAPES_OBJECTIF.length - 1);
     const [a, b] = m.split("-").map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`;
   }
@@ -383,7 +383,7 @@ function objectifDuMois(mois) {
 // Closers exclus de la division des parts (prénoms, sans accents ni casse). À modifier ici.
 const EXCLUS_PARTS = ["thibault", "thibaut", "ramzi", "rayan", "ryan"];
 const prenomNorm = (s) => String(s || "").trim().split(/\s+/)[0].normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-// Closers exclus : retirés du classement, du bonus et de la division des parts (leur cash compte toujours dans l'objectif d'équipe).
+// Closers exclus : retirés du classement, du bonus et de la division des parts, et leur cash n'est pas compté dans l'objectif d'équipe.
 const exclu = (nom) => etat.equipe === "closers" && EXCLUS_PARTS.includes(prenomNorm(nom));
 // Closers actifs (call de vente honoré sur 30 jours) hors exclus ; 4 si l'API ne répond pas.
 const nbClosers = () => (etat.closersActifs.length ? Math.max(1, etat.closersActifs.filter((n) => !EXCLUS_PARTS.includes(prenomNorm(n))).length) : 4);
