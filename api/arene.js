@@ -223,6 +223,7 @@ export default async function handler(req, res) {
         gain: TARIF_PACK[pack],
         valide: total > 0 && recu >= total - 0.01, // valide au solde total du contrat
         paye: total > 0 ? Math.min(1, recu / total) : 0, // part deja encaissee (barre de projection)
+        recu, // cash encaisse sur le contrat (objectif d'equipe en euros collectes, bonus closers)
       });
     }
 
