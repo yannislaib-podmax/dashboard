@@ -333,7 +333,7 @@ const NIVEAUX = [
 ];
 const ICONE = { operateurs: "🎙️", closers: "🎯", setters: "📞", callers: "🔥" };
 
-let etat = { equipe: location.hash.slice(1) || "operateurs", periode: "mois", evenements: [], followups: [], aujourdhui: null, premiere: true };
+let etat = { equipe: location.hash.slice(1) || "operateurs", periode: "mois", evenements: [], encaissements: [], closersActifs: [], followups: [], aujourdhui: null, premiere: true };
 if (!EQUIPES.some((e) => e.id === etat.equipe)) etat.equipe = "operateurs";
 let memoire = {}; // total precedent par equipe, pour detecter les nouveaux gains
 
@@ -366,7 +366,7 @@ const PALIERS = {
   callers: [[5, 25], [10, 100], [15, 225], [20, 400]],
 };
 // Closers : objectif d'équipe du mois en € collectés (à saisir à la main, une ligne par mois), réparti à parts égales.
-// Palier 1 = ta part → 300 € ; palier 2 = ta part + 50 % → 600 €. Montants fixes jusqu'à 100 k€, puis proportionnels à l'objectif.
+// Palier 1 = ta part ; palier 2 = ta part + 50 % (bonus x2). Palier 1 : 300 € jusqu'à 99 k€, 450 € de 100 à 199 k€, 600 € de 200 à 299 k€, 750 € à 300 k€.
 // Étapes d'objectif : on passe à l'étape suivante au 1er du mois si l'objectif du mois précédent a été atteint (sinon on reste).
 const ETAPES_OBJECTIF = Array.from({ length: 11 }, (_, i) => 50000 + 25000 * i); // 50 k€, 75 k€, 100 k€ … 300 k€
 const DEBUT_OBJECTIFS = "2026-09";
@@ -374,18 +374,23 @@ function objectifDuMois(mois) {
   if (mois < DEBUT_OBJECTIFS) return 0;
   let i = 0, m = DEBUT_OBJECTIFS;
   while (m < mois) {
-    const cash = etat.evenements.filter((e) => e.equipe === "closers" && e.date.slice(0, 7) === m).reduce((t, e) => t + (e.recu || 0), 0);
+    const cash = etat.encaissements.filter((e) => e.date.slice(0, 7) === m).reduce((t, e) => t + e.montant, 0); // cash reçu pendant le mois
     if (cash >= ETAPES_OBJECTIF[i]) i = Math.min(i + 1, ETAPES_OBJECTIF.length - 1);
     const [a, b] = m.split("-").map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, "0")}`;
   }
   return ETAPES_OBJECTIF[i];
 }
-const NB_CLOSERS = 4;
+// Closers exclus de la division des parts (prénoms, sans accents ni casse). À modifier ici.
+const EXCLUS_PARTS = ["thibault", "thibaut", "ramzi", "rayan", "ryan"];
+const prenomNorm = (s) => String(s || "").trim().split(/\s+/)[0].normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Closers actifs (call de vente honoré sur 30 jours) hors exclus ; 4 si l'API ne répond pas.
+const nbClosers = () => (etat.closersActifs.length ? Math.max(1, etat.closersActifs.filter((n) => !EXCLUS_PARTS.includes(prenomNorm(n))).length) : 4);
 function paliersClosers() {
   const obj = objectifDuMois(aujourdhui().slice(0, 7));
   if (!obj) return [];
-  const part = obj / NB_CLOSERS, k = Math.max(1, obj / 100000);
-  return [[Math.round(part), Math.round(300 * k)], [Math.round(part * 1.5), Math.round(600 * k)]];
+  const part = obj / nbClosers();
+  const p1 = 300 + 150 * Math.floor(obj / 100000); // 300 € jusqu'à 99 k€, puis +150 € à chaque centaine de milliers d'euros franchie
+  return [[Math.round(part), p1], [Math.round(part * 1.5), 2 * p1]];
 }
 const paliersEq = () => (etat.equipe === "closers" ? paliersClosers() : PALIERS[etat.equipe] || []);
 const bonusActif = () => etat.equipe !== "closers" || paliersClosers().length > 0;
@@ -399,7 +404,11 @@ function palierOp(nb) {
 }
 function bonusOpMois() { // { personne: nb calls présents ce mois }
   const d0 = aujourdhui().slice(0, 7) + "-01", n = {};
-  for (const e of etat.evenements) if (e.equipe === etat.equipe && e.date >= d0 && e.date <= aujourdhui()) n[e.personne] = (n[e.personne] || 0) + (etat.equipe === "closers" ? e.recu || 0 : 1);
+  if (etat.equipe === "closers") { // cash reçu ce mois (date du paiement)
+    for (const e of etat.encaissements) if (e.date >= d0 && e.date <= aujourdhui()) n[e.personne] = (n[e.personne] || 0) + e.montant;
+    return n;
+  }
+  for (const e of etat.evenements) if (e.equipe === etat.equipe && e.date >= d0 && e.date <= aujourdhui()) n[e.personne] = (n[e.personne] || 0) + 1;
   return n;
 }
 const NIVEAUX_CARRIERE_CLOSER = NIVEAUX.map((n, i) => [[0, 1500, 6000, 15000, 30000, 60000, 120000][i], n[1], n[2], n[3]]);
@@ -436,7 +445,8 @@ function classement() {
   for (const nom of toutes.keys()) par.set(nom, { nom, nb: 0, valide: 0, attente: 0, packs: {} });
   // Liste fixe : ceux qui n'ont encore aucun call (donc absents d'Airtable) sont affichés quand même, à 0.
   const prenom = (n) => n.trim().split(/\s+/)[0].toLowerCase();
-  for (const nom of EFFECTIF[etat.equipe] || []) if (![...par.keys()].some((k) => prenom(k) === prenom(nom))) par.set(nom, { nom, nb: 0, valide: 0, attente: 0, packs: {} });
+  // Closers : les closers actifs (call de vente honoré sur 30 jours) sont toujours affichés, même sans signature.
+  for (const nom of [...(EFFECTIF[etat.equipe] || []), ...(etat.equipe === "closers" ? etat.closersActifs : [])]) if (![...par.keys()].some((k) => prenom(k) === prenom(nom))) par.set(nom, { nom, nb: 0, valide: 0, attente: 0, packs: {} });
   for (const e of etat.evenements) {
     if (e.equipe !== etat.equipe || e.date < a || e.date > b) continue;
     const p = par.get(e.personne) || { nom: e.personne, nb: 0, valide: 0, attente: 0, packs: {} };
@@ -521,7 +531,7 @@ function rendu(animer = true) {
       <div class="rg-plus">+</div>
       <div class="rg-bonus"><div class="rg-t">🎁 Bonus du mois : objectif d’équipe ${eur(obj)} encaissés</div>
         <div class="rg-ps"><div class="rg-p"><small>Ta part : ${eur(P[0][0])}</small><b>🎁 ${P[0][1]} €</b></div><div class="rg-p"><small>Ta part + 50 % : ${eur(P[1][0])}</small><b>🎁 ${P[1][1]} €</b></div></div>
-        <div class="rg-n">Ta part = objectif ÷ ${NB_CLOSERS} closers, fixée le 1er du mois. Le bonus s’ajoute à tes commissions : un montant fixe en fin de mois, <b>le plus haut palier atteint</b> (non cumulé). Il dépend de ta part, pas des résultats des autres.</div></div></div></div>`;
+        <div class="rg-n">Ta part = objectif ÷ ${nbClosers()} closers actifs. Seul le cash <b>reçu pendant le mois</b> compte. Le bonus s’ajoute à tes commissions : un montant fixe en fin de mois, <b>le plus haut palier atteint</b> (non cumulé). Il dépend de ta part, pas des résultats des autres.</div></div></div></div>`;
   } else if (!closers) {
     const op = etat.equipe === "operateurs", nom = op ? "call" : "call présent";
     rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg">
@@ -537,7 +547,7 @@ function rendu(animer = true) {
   }
 
   document.getElementById("zone").innerHTML = "";
-  document.getElementById("legende").innerHTML = closers ? `<div class="leg"><span class="lv">Validé : contrat soldé</span><span class="lp">À débloquer : en attente du solde</span></div>` : "";
+  document.getElementById("legende").innerHTML = closers && !bonusActif() ? `<div class="leg"><span class="lv">Validé : contrat soldé</span><span class="lp">À débloquer : en attente du solde</span></div>` : "";
 
   // Podium + liste
   const pod = document.getElementById("podium"), liste = document.getElementById("liste");
@@ -589,7 +599,7 @@ function rendu(animer = true) {
   document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat · ${eq.nom.replace(/^\S+\s/, "")}</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? `signe un pack ${PACK_NOM[e.type]}` : (e.equipe === "operateurs" ? "décroche un call" : "décroche un call présent")}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
 
   document.getElementById("pied").innerHTML = closers
-    ? "Closers : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, daté à la signature, <b>validé quand le contrat est soldé en totalité</b>."
+    ? "Commissions : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, <b>validées quand il est soldé en totalité</b>. Le bonus du mois est affiché séparément et s’ajoute aux commissions."
     : "Le bonus du mois est affiché séparément et s’ajoute aux gains des calls.";
 
   const lignes = EQUIPES.find((e) => e.id === etat.equipe);
@@ -623,7 +633,7 @@ async function charger() {
     const r = await fetch("/api/arene"); const j = await r.json();
     if (j.erreur) throw new Error(j.erreur);
     const avant = etat.evenements.length;
-    etat.evenements = j.evenements; etat.followups = j.followups || []; etat.aujourdhui = j.aujourdhui;
+    etat.evenements = j.evenements; etat.encaissements = j.encaissements || []; etat.closersActifs = j.closersActifs || []; etat.followups = j.followups || []; etat.aujourdhui = j.aujourdhui;
     document.getElementById("maj").textContent = "En direct · " + new Date(j.genereLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     rendu();
     // Nouveaux resultats depuis le dernier rafraichissement : fete.

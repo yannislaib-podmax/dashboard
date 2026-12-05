@@ -20,6 +20,8 @@
 //  - Setter : le LEAD du contact porte un Setter ; le call honore du meme
 //    contactId lui est credite (meme logique que l'onglet Setting du dashboard).
 //  - Closer : closer du premier call lie au contrat (comme sales-team.js).
+//  - Objectif d'equipe closers : cash RECU dans le mois (table PAIEMENTS, date du paiement) sur ces memes contrats ;
+//    part de chacun = objectif / nombre de closers actifs (call de vente honore sur les 30 derniers jours).
 //
 // Le jeton Airtable ne quitte jamais le serveur (AIRTABLE_TOKEN, Vercel).
 
@@ -27,6 +29,7 @@ const BASE_ID = "appL3hZhYJwCADFHm";
 const TABLE_LEADS = "tblFfUo3I4ihrQmzr";
 const TABLE_CALL_BOOKED = "tblaY2J8SD0grDEOK";
 const TABLE_CONTRATS = "tbl3SDo8VkXxXdzdA";
+const TABLE_PAIEMENTS = "tblUodmImuM0egrdk";
 
 const TARIF_CALL = 30;
 const TARIF_PACK = { scale: 300, test: 225, essentiel: 130 };
@@ -63,6 +66,14 @@ const CHAMPS_CONTRATS = {
   fldcExyrANUkkgBP5: "montantRecu",
   fldjHO9Feh6daNVbg: "statutContrat",
   fldfDATKrrUGmTTFV: "closerContrat",
+};
+
+// Paiements : sert a l'objectif et au bonus des closers (cash RECU pendant le mois, a la date du paiement).
+const CHAMPS_PAIEMENTS = {
+  fldEOcNYA9u1DzLxR: "contrat",
+  fldo1n4fRI9ZoLGeN: "recu",
+  fldQTgnGDxV0v9wpr: "date",
+  fldewT0l6tlK9RRpD: "rembourse",
 };
 
 function valeur(brut) {
@@ -151,10 +162,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const [leads, calls, contrats] = await Promise.all([
+    const [leads, calls, contrats, paiements] = await Promise.all([
       lireTable(token, TABLE_LEADS, CHAMPS_LEADS),
       lireTable(token, TABLE_CALL_BOOKED, CHAMPS_CALLS),
       lireTable(token, TABLE_CONTRATS, CHAMPS_CONTRATS),
+      lireTable(token, TABLE_PAIEMENTS, CHAMPS_PAIEMENTS),
     ]);
 
     const setterDuContact = new Map();
@@ -204,6 +216,7 @@ export default async function handler(req, res) {
         if (!closerDuContrat.has(id)) closerDuContrat.set(id, c.closer);
       }
     }
+    const closerDesContratsEligibles = new Map(); // id contrat -> closer (contrats comptes dans l'Arène)
     for (const k of contrats) {
       if (k.typeAchat !== "NOUVEAU" || k.typeContrat !== "Prestation") continue;
       if (k.statutContrat === "Annulé" || k.statutContrat === "Remboursé") continue;
@@ -213,6 +226,7 @@ export default async function handler(req, res) {
       const brut = closerDuContrat.get(k._id) || String(k.closerContrat || "").replace(/\s*Closer\s*$/i, "").trim();
       if (!brut || /\(CP\)/i.test(brut)) continue;
       const closer = nomCloser(brut);
+      closerDesContratsEligibles.set(k._id, closer);
       const total = k.montantTotal || 0;
       const recu = k.montantRecu || 0;
       evenements.push({
@@ -225,6 +239,37 @@ export default async function handler(req, res) {
         paye: total > 0 ? Math.min(1, recu / total) : 0, // part deja encaissee (barre de projection)
         recu, // cash encaisse sur le contrat (objectif d'equipe en euros collectes, bonus closers)
       });
+    }
+
+    // 2 bis) Encaissements des closers : cash RECU (net des remboursements), date = date du paiement.
+    // Base de l'objectif d'equipe et du bonus : on ne compte que l'argent effectivement recu pendant le mois,
+    // sur les memes contrats que les commissions (NOUVEAU / Prestation / packs).
+    const encaissements = [];
+    for (const p of paiements) {
+      const date = jourParis(p.date);
+      const net = (Number(p.recu) || 0) - (Number(p.rembourse) || 0);
+      if (!date || net <= 0) continue;
+      for (const id of String(p.contrat || "").split(", ").filter(Boolean)) {
+        const closer = closerDesContratsEligibles.get(id);
+        if (closer) {
+          encaissements.push({ personne: closer, date, montant: net });
+          break;
+        }
+      }
+    }
+
+    // 2 ter) Closers actifs = au moins un call de vente honore comme closer sur les 30 derniers jours.
+    // Sert a repartir l'objectif d'equipe (part = objectif / nombre de closers actifs).
+    const jourJ = jourParis(new Date().toISOString());
+    const limiteActifs = new Date(jourJ + "T00:00:00Z");
+    limiteActifs.setUTCDate(limiteActifs.getUTCDate() - 30);
+    const limiteTxt = limiteActifs.toISOString().slice(0, 10);
+    const actifs = new Set();
+    for (const c of calls) {
+      if (c.statut !== "Honoré" || !c.closer || /\(CP\)/i.test(c.closer)) continue;
+      if (c.typeAppel !== "Closing" && c.typeAppel !== "Rattrapage") continue;
+      const date = jourParis(c.jourRdvDt);
+      if (date && date >= limiteTxt && date <= jourJ) actifs.add(nomCloser(c.closer));
     }
 
     // 3) Follow-ups a relancer : calls de vente honores, motif FOLLOW_UP_SCHEDULE, sans contrat signe
@@ -249,6 +294,8 @@ export default async function handler(req, res) {
       tarifs: { call: TARIF_CALL, pack: TARIF_PACK },
       aujourdhui: jourParis(new Date().toISOString()),
       evenements,
+      encaissements,
+      closersActifs: [...actifs].sort(),
       followups,
     });
   } catch (erreur) {
