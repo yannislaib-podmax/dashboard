@@ -5377,22 +5377,8 @@ function vueOutbound() {
     ),
   ].join("");
 
-  // Vue « Performance » : devenir de la COHORTE des leads assignes (aval cherche sans limite de date).
-  // Memes definitions et memes unites (calls) que l'onglet Cycle de vente : seule la POPULATION change
-  // (calls des leads assignes dans la periode, a n'importe quelle date, au lieu des calls dont le RDV tombe dans la periode).
-  const epc = (actuel, precedent, baisseEstBonne) => (gPrec && actuel !== null && precedent !== null ? ecartPoints(actuel, precedent, baisseEstBonne) : null);
-  document.getElementById(`${prefixeId}-cartes-cohorte`).innerHTML = [
-    carte("Calls bookés via setter", nombre(g.callsBookes), `sur ${nombre(g.closingLeads)} leads · assignés sur la période`, ev("callsBookes")),
-    carte("Appels conclus", nombre(g.conclu), "Honoré ou No-show (hors RDV encore à venir)", ev("conclu")),
-    carte("Closing honorés", nombre(g.present), "calls via setter réellement tenus", ev("present")),
-    carte("Ventes", nombre(g.callsVentes), "contrats signés sur ces calls", ev("callsVentes")),
-    carte("CA encaissé", euros(g.encaisse), [sousChiffre("Contracté", euros(g.ca)), "encaissé sur les contrats de ces calls"].join("<br>"), ev("encaisse")),
-  ].join("");
-  document.getElementById(`${prefixeId}-taux-cohorte`).innerHTML = [
-    carte("Taux d'annulation", pourcent(ratio(g.annules, g.callsBookes)), g.callsBookes ? `${nombre(g.annules)} annulés sur ${nombre(g.callsBookes)} calls bookés` + detailAnnulation(g.annules, g.annulesCloser, g.annulesProspect) : "aucun call booké", epc(ratio(g.annules, g.callsBookes), gPrec && ratio(gPrec.annules, gPrec.callsBookes), true)),
-    carte("Taux de show", pourcent(ratio(g.present, g.conclu)), g.conclu ? `${nombre(g.present)} honorés sur ${nombre(g.conclu)} calls conclus` : "aucun call conclu", epc(ratio(g.present, g.conclu), gPrec && ratio(gPrec.present, gPrec.conclu))),
-    carte("Taux de vente", pourcent(ratio(g.callsVentes, g.present)), g.present ? `${nombre(g.callsVentes)} ventes sur ${nombre(g.present)} honorés` : "—", epc(ratio(g.callsVentes, g.present), gPrec && ratio(gPrec.callsVentes, gPrec.present))),
-  ].join("");
+  // Les sections « Devenir de la cohorte » et « Taux de conversion de la cohorte » ont été retirées de la vue
+  // Performance : ces chiffres sont dans l'onglet Cycle de vente.
 
   const metriquesCourbe = {
       assignes: { libelleCourt: "Leads assignés", format: nombre },
@@ -5421,8 +5407,6 @@ function vueOutbound() {
     groupes: [
       ["Travail du setter", ["assignes", "contactes", "issues"]],
       ["Taux du Setting", ["tContact", "tIssue", "tTransfo"]],
-      ["Devenir de la cohorte", ["closing", "conclus", "honores", "ventes", "encaisse", "ca"]],
-      ["Taux de la cohorte", ["tAnnul", "tShow", "tVente"]],
     ],
     metriques: metriquesCourbe,
     jours: leads.map((l) => l.jour),
