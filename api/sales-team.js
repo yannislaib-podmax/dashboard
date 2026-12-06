@@ -213,6 +213,9 @@ export default async function handler(req, res) {
         jour: jourParis(l.capteLe),
         jourAssignation: jourParis(l.dateAssignation),
         jourContacte: jourParis(l.dateContacte),
+        // Horodatages bruts (ISO) pour la réactivité du setter : délai capture → premier contact.
+        capteIso: l.capteLe || null,
+        contacteIso: l.dateContacte || null,
         stage: l.stage || null,
         contactId: l.contactId ?? null,
         setter: l.setter,

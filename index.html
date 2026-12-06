@@ -500,6 +500,18 @@
       <h3 class="sous-section">Taux de conversion du Setting</h3>
       <div id="outbound-taux-setting" class="cartes cols-3"></div>
 
+      <h3 class="sous-section">Rythme du setter</h3>
+      <p class="sous-titre rv">Sur la période et les setters choisis (cohorte des leads assignés). Un « jour travaillé » est un jour où le setter a fait passer au moins un lead à « Contacted ».</p>
+      <div id="outbound-rythme" class="cartes cols-4"></div>
+
+      <h3 class="sous-section">Efficacité</h3>
+      <p class="sous-titre rv">Combien de leads assignés il faut pour obtenir un call booké, une vente, et le meilleur jour sur la période (cohorte des leads assignés).</p>
+      <div id="outbound-efficacite" class="cartes cols-4"></div>
+
+      <h3 class="sous-section">Réactivité</h3>
+      <p class="sous-titre rv">Le délai entre la capture du lead et son premier contact par le setter (heure de capture iClosed → passage à « Contacted »). Médiane et parts sous seuil, car quelques leads oubliés faussent une moyenne. Le délai entre le call booké et la confirmation par téléphone viendra avec l'action iClosed dédiée.</p>
+      <div id="outbound-reactivite" class="cartes cols-4"></div>
+
       <h3 class="sous-section">Évolution des KPI</h3>
       <p class="sous-titre rv">L'évolution dans le temps de chaque KPI des cartes ci-dessus, un à la fois : choisis la catégorie puis le KPI, et jour, semaine ou mois. Une période sans dénominateur n'est pas tracée pour les taux.</p>
       <div class="kpi-select" id="kpi-setting-courbe-metrique"></div>
@@ -627,6 +639,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=253"></script>
+<script src="/assets/app.js?v=256"></script>
 </body>
 </html>
