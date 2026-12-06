@@ -5203,6 +5203,11 @@ function vueOutbound() {
     const delaiMin = stage !== "new lead" && isFinite(t0) && isFinite(t1) && t1 >= t0 ? (t1 - t0) / 60000 : null;
     return {
       delaiMin,
+      // Process setter : un lead ne recoit une issue (Approved / Rejected / Follow-Up) qu'apres avoir ete appele et passe en « Contacted ».
+      // Date contacte = trace du passage par « Contacted » (webhook Make 8068615) ; vide = issue donnee directement depuis New Lead.
+      aIssueProcess: issue || /follow[\s-]*up/i.test(l.stage || ""),
+      aPasseContacted: isFinite(t1),
+      rejetDirect: stage === "rejected" && !isFinite(t1),
       capteMs: isFinite(t0) ? t0 : null,
       jourContacte: l.jourContacte || null,
       nbCalls: calls.length,
@@ -5436,6 +5441,28 @@ function vueOutbound() {
       carte("Contactés en moins d'1 h", rea.n ? pourcent(rea.p1h) : "—", rea.n ? `part des ${nombre(rea.n)} leads mesurés contactés dans l'heure qui suit la capture` : "—", null),
       carte("Contactés en moins de 24 h", rea.n ? pourcent(rea.p24h) : "—", rea.n ? `part des ${nombre(rea.n)} leads mesurés contactés dans les 24 h` : "—", null),
       carte("Pas encore contactés", nombre(nonContactes.length), nonContactes.length ? `dont ${nombre(nonContactes24h)} capturés il y a plus de 24 h` : "tous les leads assignés sont contactés", null),
+    ].join("");
+
+  // Process respecte : part des leads avec une issue qui sont passes par « Contacted » avant (regle : appeler d'abord, issue ensuite).
+  // Mesure uniquement a partir de decembre 2026 (date de mise en place de la regle) : avant, « Date contacte » n'est pas fiable.
+  const DEBUT_PROCESS = "2026-12-01";
+  const leadsProc = leads.filter((l) => l.jour && l.jour >= DEBUT_PROCESS);
+  const avecIssueProc = leadsProc.filter((l) => l.aIssueProcess);
+  const sautes = avecIssueProc.filter((l) => !l.aPasseContacted);
+  const rejetsDirects = leadsProc.filter((l) => l.rejetDirect).length;
+  const parSetterProc = new Map();
+  sautes.forEach((l) => {
+    const nom = l.setter || "Non attribué";
+    parSetterProc.set(nom, (parSetterProc.get(nom) || 0) + 1);
+  });
+  const pireSetter = [...parSetterProc.entries()].sort((a, b) => b[1] - a[1])[0];
+  const cibleProcSetting = document.getElementById(`${prefixeId}-process`);
+  if (cibleProcSetting)
+    cibleProcSetting.innerHTML = [
+      carte("Process respecté", avecIssueProc.length ? pourcent((avecIssueProc.length - sautes.length) / avecIssueProc.length) : "—", avecIssueProc.length ? `${nombre(avecIssueProc.length - sautes.length)} issues sur ${nombre(avecIssueProc.length)} sont passées par « Contacted » avant d'être données` : "aucune issue depuis le 1er décembre sur la période", null),
+      carte("Issues sans « Contacted »", nombre(sautes.length), sautes.length ? "leads passés de New Lead directement à une issue, sans appel tracé" : "aucune issue donnée sans passage par « Contacted »", null),
+      carte("Rejets directs", nombre(rejetsDirects), rejetsDirects ? "leads rejetés sans passage par « Contacted »" : "aucun rejet direct", null),
+      carte("Setter à recadrer", pireSetter ? pireSetter[0] : "—", pireSetter ? `${nombre(pireSetter[1])} issue${pireSetter[1] > 1 ? "s" : ""} sans « Contacted »` + (parSetterProc.size > 1 ? ` (${[...parSetterProc.entries()].map(([n, c]) => `${n} : ${c}`).join(", ")})` : "") : "tous les setters respectent le process", null),
     ].join("");
 
   // Taux du cycle de vente : calls via setter dont le rendez-vous tombe sur la periode (meme axe que les cartes au-dessus).
