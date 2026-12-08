@@ -37,7 +37,8 @@ const CHAMPS_PAIEMENTS = {
   fldp86WBeIMehdpPo: "client", // lien -> CLIENTS (tableau d'ids)
   fldWJoZHWyeXsHNvM: "montantPrevu",
   fldo1n4fRI9ZoLGeN: "montantRecu",
-  fldQTgnGDxV0v9wpr: "datePaiement",
+  fldQTgnGDxV0v9wpr: "datePaiement", // date d'échéance de la ligne
+  fldn0PGI3k1IJJCjf: "dateEncaissement", // date réelle d'encaissement (écrite par Make à partir du 08/12/2026)
   fldFI3itlnPWMt6Hn: "statutPaiement",
 };
 

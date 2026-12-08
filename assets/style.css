@@ -385,6 +385,9 @@ h3.sous-section + .sous-titre { margin: 0 0 16px; font-size: 13.5px; color: var(
 
 .p-dir-contracte { background: #4FC3F7; }
 .p-dir-encaisse  { background: var(--violet-clair); }
+.p-tres-rec      { background: #5DCAA5; }
+.b-tres-rec      { background: linear-gradient(180deg, #5DCAA5, rgba(93, 202, 165, .32)); }
+.tag-retard { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255, 107, 107, .16); color: #FF9A9A; }
 
 /* Accent vif sur les 5 cartes du Tracking UTM : Leads, RDV booké, RDV honoré, Ventes, CA contracté. */
 #tracking-cartes .carte:nth-child(1) {

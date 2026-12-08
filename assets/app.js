@@ -2568,6 +2568,205 @@ function vueDirection() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Direction — Trésorerie (encaissé réel + prévisionnel)              */
+/* ------------------------------------------------------------------ */
+
+const STATUTS_PAIEMENT_CLOS = ["Payé", "Annulé", "Remboursé"];
+const STATUTS_CONTRAT_MORT = ["Annulé", "Remboursé", "Résilié", "Terminé"];
+
+function moisPlus(ym, n) {
+  const [a, m] = ym.split("-").map(Number);
+  const d = new Date(a, m - 1 + n, 1, 12);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+
+function libelleMoisTreso(ym) {
+  const [a, m] = ym.split("-").map(Number);
+  return `${MOIS_COURTS[m - 1]} ${a}`;
+}
+
+function vueTresorerie() {
+  const cartes = document.getElementById("tresorerie-cartes");
+  if (!cartes) return;
+
+  const num = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
+  const parContrat = Object.fromEntries(DIRECTION_CONTRATS.map((c) => [c.id, c]));
+  const contratDe = (p) => parContrat[idLie(p.contrat)];
+  const passeFiltres = (p) => {
+    const c = contratDe(p);
+    if (CANAL !== "tout" && (!c || c.canal !== CANAL)) return false;
+    if (PRODUIT !== "tout" && (!c || c.produit !== PRODUIT)) return false;
+    if (SOURCE !== "tout" && (!c || c.source !== SOURCE)) return false;
+    return true;
+  };
+
+  const aujourdhui = AUJOURDHUI;
+  const moisCourant = aujourdhui.slice(0, 7);
+  const finMois = moisPlus(moisCourant, 1) + "-01";
+  const dansJours = (n) => enIso(new Date(enDate(aujourdhui).getTime() + n * JOUR_MS));
+  const j30 = dansJours(30);
+
+  // --- Encaissé réel (brut) : tout paiement avec un montant reçu, daté du jour réel d'encaissement
+  // (Date encaissement, écrite par Make depuis le 08/12/2026) ; avant, on retombe sur la date d'échéance.
+  const dEnc = (p) => p.dateEncaissement || p.datePaiement;
+  const recus = DIRECTION_PAIEMENTS.filter((p) => dEnc(p) && num(p.montantRecu) > 0 && passeFiltres(p)).map((p) => ({ ...p, dEnc: dEnc(p) }));
+  const recusPeriode = recus.filter((p) => (!DEBUT || p.dEnc >= DEBUT) && (!FIN || p.dEnc <= FIN));
+  const encaissePeriode = somme(recusPeriode, "montantRecu");
+  const anterieur = recusPeriode.reduce((s, p) => {
+    const c = contratDe(p);
+    return c && c.dateSignature && c.dateSignature.slice(0, 7) < p.dEnc.slice(0, 7) ? s + num(p.montantRecu) : s;
+  }, 0);
+  const encaisseMois = recus.filter((p) => p.dEnc.slice(0, 7) === moisCourant).reduce((s, p) => s + num(p.montantRecu), 0);
+
+  // --- Retard de paiement : écart entre la date réelle d'encaissement et l'échéance (jours),
+  // uniquement là où la date réelle est connue. Un paiement en avance compte pour 0 jour de retard.
+  const mesures = recusPeriode.filter((p) => p.dateEncaissement && p.datePaiement);
+  const retardsJours = mesures.map((p) => Math.max(0, Math.round((enDate(p.dateEncaissement) - enDate(p.datePaiement)) / JOUR_MS)));
+  const retardMoyen = retardsJours.length ? retardsJours.reduce((s, v) => s + v, 0) / retardsJours.length : null;
+  const partEnRetard = retardsJours.length ? retardsJours.filter((v) => v > 0).length / retardsJours.length : null;
+  const retardMoyenSiRetard = retardsJours.filter((v) => v > 0).length
+    ? retardsJours.filter((v) => v > 0).reduce((s, v) => s + v, 0) / retardsJours.filter((v) => v > 0).length
+    : null;
+
+  // --- Échéances de prestations non payées (le reste = prévu − déjà reçu).
+  const echeances = DIRECTION_PAIEMENTS.filter((p) => {
+    if (!p.datePaiement || STATUTS_PAIEMENT_CLOS.includes(p.statutPaiement)) return false;
+    const c = contratDe(p);
+    if (c && (c.typeContrat === "Abonnement" || STATUTS_CONTRAT_MORT.includes(c.statut))) return false;
+    if (!passeFiltres(p)) return false;
+    return num(p.montantPrevu) - num(p.montantRecu) > 0;
+  }).map((p) => ({ ...p, reste: num(p.montantPrevu) - num(p.montantRecu) }));
+
+  const enRetard = echeances.filter((p) => p.datePaiement < aujourdhui);
+  const a30 = echeances.filter((p) => p.datePaiement >= aujourdhui && p.datePaiement <= j30);
+  const dansMois = echeances.filter((p) => p.datePaiement >= aujourdhui && p.datePaiement < finMois);
+
+  // --- Récurrent estimé : abonnements actifs × mensualité (montant total du contrat = mensualité).
+  const abosActifs = DIRECTION_CONTRATS.filter(
+    (c) => c.typeContrat === "Abonnement" && ["Actif", "Résiliation en cours"].includes(c.statut) && passeFiltres({ contrat: [c.id] })
+  );
+  const abosAttente = DIRECTION_CONTRATS.filter(
+    (c) => c.typeContrat === "Abonnement" && c.statut === "En attente de démarrage" && passeFiltres({ contrat: [c.id] })
+  );
+  const mrr = somme(abosActifs, "montantTotal");
+  const mrrAttente = somme(abosAttente, "montantTotal");
+  // Mensualités déjà reçues ce mois-ci sur les abonnements : à retirer de l'attendu restant.
+  const recRecuMois = recus
+    .filter((p) => p.dEnc.slice(0, 7) === moisCourant && (contratDe(p) || {}).typeContrat === "Abonnement")
+    .reduce((s, p) => s + num(p.montantRecu), 0);
+  const recRestantMois = Math.max(0, mrr - recRecuMois);
+
+  // --- Reste à encaisser sur les prestations vivantes (total contracté − déjà reçu).
+  const resteGlobal = DIRECTION_CONTRATS.filter(
+    (c) => c.typeContrat !== "Abonnement" && !STATUTS_CONTRAT_MORT.includes(c.statut) && passeFiltres({ contrat: [c.id] })
+  ).reduce((s, c) => s + Math.max(0, num(c.montantTotal) - num(c.montantLtv)), 0);
+
+  cartes.innerHTML = [
+    carte("Encaissé sur la période", euros(encaissePeriode), anterieur > 0 ? `dont ${euros(anterieur)} de contrats signés un mois antérieur` : "par date de paiement, brut", null),
+    carte("À encaisser sous 30 jours", euros(somme(a30, "reste")), `${nombre(a30.length)} échéance${a30.length > 1 ? "s" : ""}, hors retard et récurrent`, null),
+    carte("En retard", euros(somme(enRetard, "reste")), `${nombre(enRetard.length)} échéance${enRetard.length > 1 ? "s" : ""} dépassée${enRetard.length > 1 ? "s" : ""}, non payée${enRetard.length > 1 ? "s" : ""}`, null),
+    carte("Récurrent estimé / mois", euros(mrr), `${nombre(abosActifs.length)} abonnement${abosActifs.length > 1 ? "s" : ""} actif${abosActifs.length > 1 ? "s" : ""}${mrrAttente > 0 ? ` · +${euros(mrrAttente)}/mois en attente de démarrage (non compté)` : ""}`, null),
+  ].join("");
+
+  const cartes2 = document.getElementById("tresorerie-cartes2");
+  if (cartes2) {
+    cartes2.innerHTML = [
+      carte("Encaissé ce mois-ci", euros(encaisseMois), libelleMoisTreso(moisCourant), null),
+      carte("Attendu d'ici fin de mois", euros(somme(dansMois, "reste") + recRestantMois), `${euros(somme(dansMois, "reste"))} d'échéances + ${euros(recRestantMois)} de récurrent estimé (mensualités pas encore reçues ce mois-ci)`, null),
+      carte("Reste à encaisser (prestations)", euros(resteGlobal), "total contracté − déjà reçu, contrats non clos", null),
+      carte(
+        "Retard moyen de paiement",
+        retardMoyen === null ? "—" : `${String(Math.round(retardMoyen * 10) / 10).replace(".", ",")} j`,
+        retardMoyen === null
+          ? "mesuré à partir des paiements reçus depuis le 08/12/2026"
+          : `${pourcent(partEnRetard)} des paiements en retard${retardMoyenSiRetard !== null ? ` · ${String(Math.round(retardMoyenSiRetard * 10) / 10).replace(".", ",")} j en moyenne quand retard` : ""} · ${nombre(retardsJours.length)} paiement${retardsJours.length > 1 ? "s" : ""} mesuré${retardsJours.length > 1 ? "s" : ""}`,
+        null
+      ),
+    ].join("");
+  }
+
+  // --- Graphique mensuel : 6 derniers mois encaissés puis 3 mois à venir.
+  const cible = document.getElementById("tresorerie-graph");
+  if (cible) {
+    const debutMois = moisPlus(moisCourant, -5);
+    const mois = [];
+    for (let m = debutMois; m <= moisPlus(moisCourant, 3); m = moisPlus(m, 1)) mois.push(m);
+
+    const blocs = mois.map((m) => {
+      const reel = recus.filter((p) => p.dEnc.slice(0, 7) === m).reduce((s, p) => s + num(p.montantRecu), 0);
+      const prevu = echeances.filter((p) => p.datePaiement.slice(0, 7) === m).reduce((s, p) => s + p.reste, 0);
+      // Le récurrent estimé n'a de sens que pour le mois en cours et les suivants.
+      const rec = m >= moisCourant ? mrr : 0;
+      return { m, reel, prevu, rec };
+    });
+
+    const max = Math.max(1, ...blocs.flatMap((b) => [b.reel, b.prevu, b.rec]));
+    const h = (v) => Math.round((v / max) * 100);
+
+    const legende = `
+      <div class="legende-graph">
+        <span><i class="b-dir-encaisse"></i>Encaissé réel</span>
+        <span><i class="b-dir-contracte"></i>Échéances non payées</span>
+        <span><i class="b-tres-rec"></i>Récurrent estimé</span>
+      </div>`;
+
+    const colonnes = blocs
+      .map((b) => {
+        const libelle = libelleMoisTreso(b.m);
+        const bulle = `<strong>${libelle}${b.m === moisCourant ? " (en cours)" : b.m > moisCourant ? " (prévu)" : ""}</strong>
+          <span><i class="p-dir-encaisse"></i>Encaissé réel<b>${euros(b.reel)}</b></span>
+          <span><i class="p-dir-contracte"></i>Échéances non payées<b>${euros(b.prevu)}</b></span>
+          <span><i class="p-tres-rec"></i>Récurrent estimé<b>${euros(b.rec)}</b></span>`;
+        return `<div class="barre-col"${info(bulle)}>
+          <div class="zone">
+            <div class="groupe-barres">
+              <div class="barre b-dir-encaisse" data-hauteur="${h(b.reel)}"></div>
+              <div class="barre b-dir-contracte" data-hauteur="${h(b.prevu)}"></div>
+              <div class="barre b-tres-rec" data-hauteur="${h(b.rec)}"></div>
+            </div>
+          </div>
+          <div class="jour">${libelle}</div>
+        </div>`;
+      })
+      .join("");
+
+    cible.innerHTML = legende + `<div class="histo-barres">${colonnes}</div>`;
+    brancherInfobulles(cible);
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        cible.querySelectorAll(".barre").forEach((b) => {
+          b.style.height = b.dataset.hauteur + "%";
+        });
+      }, 120)
+    );
+  }
+
+  // --- Tableau des échéances en retard et à venir.
+  const tableau = document.getElementById("tresorerie-echeances");
+  if (tableau) {
+    const corps = echeances
+      .slice()
+      .sort((a, b) => String(a.datePaiement).localeCompare(String(b.datePaiement)))
+      .slice(0, 60)
+      .map((p) => {
+        const c = contratDe(p);
+        const retard = p.datePaiement < aujourdhui;
+        return `<tr>
+          <td>${p.datePaiement}</td>
+          <td>${p.idPaiement ?? "—"}</td>
+          <td>${c ? c.produit ?? "—" : "—"}</td>
+          <td>${retard ? '<span class="tag-retard">En retard</span>' : p.statutPaiement ?? "—"}</td>
+          <td>${euros(p.reste)}</td>
+        </tr>`;
+      })
+      .join("");
+    tableau.innerHTML = corps
+      ? `<table><thead><tr><th>Échéance</th><th>Paiement</th><th>Produit</th><th>Statut</th><th>Reste à payer</th></tr></thead><tbody>${corps}</tbody></table>`
+      : `<div style="padding:28px;color:var(--txt3)">Aucune échéance en attente.</div>`;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /*  Direction — Marge (coûts de production)                            */
 /* ------------------------------------------------------------------ */
 
@@ -2932,6 +3131,7 @@ function rendre() {
   vueCanal(lignes);
   vueDepenses(lignes);
   vueDirection();
+  vueTresorerie();
   vueTracking();
   vueSalesClosing();
   initSalesMode();

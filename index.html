@@ -20,7 +20,7 @@
 
 <!-- ?v= à incrémenter à chaque modification des assets : sans ça, impossible de
      savoir si le navigateur sert la nouvelle version ou l'ancienne en cache. -->
-<link rel="stylesheet" href="/assets/style.css?v=69">
+<link rel="stylesheet" href="/assets/style.css?v=70">
 </head>
 <body>
 
@@ -44,6 +44,7 @@
       <button type="button">Direction <span class="chevron">▶</span></button>
       <div class="sous"><div class="sous-interieur">
         <a href="#direction" data-vue="direction">Tableau de bord</a>
+        <a href="#tresorerie" data-vue="tresorerie">Trésorerie</a>
         <a href="#marge" data-vue="marge">Marge</a>
       </div></div>
     </div>
@@ -581,6 +582,38 @@
     <div class="camemberts" id="direction-camemberts"></div>
   </section>
 
+  <!-- ---------- Direction — Trésorerie ---------- -->
+  <section class="vue" id="vue-tresorerie">
+    <div class="titre-vue">
+      <h1>Trésorerie</h1>
+      <p class="sous-titre">L'argent qui entre réellement, mois par mois, et ce qui reste à encaisser.</p>
+    </div>
+
+    <p class="convention rv">
+      <strong>Ici, tout est daté du paiement (brut, avant frais), pas de la signature.</strong>
+      Un solde réglé ce mois-ci pour un contrat signé le mois dernier compte
+      ce mois-ci. Le prévisionnel additionne les échéances non payées, par date
+      d'échéance (le retard est isolé), et un récurrent estimé pour les
+      abonnements actifs (mensualité × nombre d'abonnements). L'encaissé est daté
+      du jour réel du paiement (« Date encaissement », écrite automatiquement par
+      Make depuis le 08/12/2026) ; pour les paiements plus anciens, on retombe sur la
+      date d'échéance. Le retard moyen compare ces deux dates, uniquement là où le
+      jour réel est connu.
+    </p>
+
+    <h2 class="section">Vue d'ensemble</h2>
+    <div id="tresorerie-cartes" class="cartes"></div>
+    <div id="tresorerie-cartes2" class="cartes cartes-etroit"></div>
+
+    <h3 class="sous-section">Encaissé et prévisionnel par mois</h3>
+    <p class="sous-titre rv">Les 6 derniers mois encaissés, puis les 3 mois à venir. Les échéances non payées restent sur leur mois d'échéance (un mois passé en prévu = du retard).</p>
+    <div class="glass courbe-carte rv" id="tresorerie-graph"></div>
+
+    <h3 class="sous-section">Échéances en retard et à venir</h3>
+    <p class="sous-titre rv">Les échéances de prestations non payées, de la plus ancienne à la plus lointaine. Les abonnements sont comptés dans le récurrent estimé.</p>
+    <div class="glass cadre-table rv" id="tresorerie-echeances"></div>
+  </section>
+
   <!-- ---------- Direction — Marge ---------- -->
   <section class="vue" id="vue-marge">
     <div class="titre-vue">
@@ -643,6 +676,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=258"></script>
+<script src="/assets/app.js?v=260"></script>
 </body>
 </html>
