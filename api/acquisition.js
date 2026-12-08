@@ -166,7 +166,7 @@ async function lireTable(token, tableId, champs, champsBruts = []) {
 // ne sont pas touches : c'est bien la pub qui a ramene le lead.
 // "ventesJC" = ventes datees du jour du CALL (cohorte), pour Funnel : meme population que les honores.
 // "ventes" / "contracte" restent dates de la signature (Paid Ads, pilotage de la depense).
-const CHAMPS_CALLS = ["rendezVous", "rendezVousConclus", "honores", "rendezVousConclusRdv", "honoresRdv", "rendezVousRdv", "annulesRdv", "annulesCloserRdv", "annulesProspectRdv", "ventes", "ventesJC", "contracte", "encaisse", "annules", "annulesCloser", "annulesProspect"];
+const CHAMPS_CALLS = ["rendezVous", "rendezVousConclus", "honores", "rendezVousConclusRdv", "honoresRdv", "rendezVousRdv", "annulesRdv", "annulesCloserRdv", "annulesProspectRdv", "ventes", "ventesJC", "contracte", "encaisse", "signatures", "signeNonEncaisse", "annules", "annulesCloser", "annulesProspect"];
 const nomRel = (f) => "rel" + f.charAt(0).toUpperCase() + f.slice(1);
 const estRelance = (c, contactsSetter) => !!c.relance || (c.contactId != null && contactsSetter.has(c.contactId));
 
@@ -226,6 +226,9 @@ function recalculerDepuisCallBooked(callsBooked, contactsSetter) {
     pv["ventesJC" + suf] += c.vente || 0; // 2026-11-24 : meme date de signature que les ventes (regle unique)
     pv["contracte" + suf] += c.montant || 0;
     pv["encaisse" + suf] += c.encaisse || 0;
+    // Regle 2026-12-08 : SIGNATURE (formulaire Closing rempli) != VENTE (>= 1 euro encaisse).
+    pv["signatures" + suf] += c.signature || 0;
+    pv["signeNonEncaisse" + suf] += c.montantSigneNonEncaisse || 0;
     const motif = String(c.motif || "").toUpperCase();
     const parCloser = c.annule && motif === "ADMIN_CANCELLED" ? 1 : 0;
     const parProspect = c.annule && motif === "CONTACT_CANCELLED" ? 1 : 0;
@@ -243,6 +246,8 @@ function recalculerDepuisCallBooked(callsBooked, contactsSetter) {
       pv["relVentes" + suf] += c.vente || 0;
       pv["relContracte" + suf] += c.montant || 0;
       pv["relEncaisse" + suf] += c.encaisse || 0;
+      pv["relSignatures" + suf] += c.signature || 0;
+      pv["relSigneNonEncaisse" + suf] += c.montantSigneNonEncaisse || 0;
     }
   }
   return parCle;
@@ -287,7 +292,7 @@ function recalculerParClient(callsBooked, leads, contrats, paiements = [], conta
   // que la page Paid Ads recompose selon ses toggles Closing / Rattrapage / Tous et R1 / R2+ / Tous.
   const champsClientVides = () => {
     const o = {};
-    for (const f of ["clients", "contracte1er", "encaisse1er", "contracteTous", "encaisseTous", "relClients", "relContracte1er", "relEncaisse1er", "relContracteTous", "relEncaisseTous"]) {
+    for (const f of ["clients", "contracte1er", "encaisse1er", "contracteTous", "encaisseTous", "relClients", "relContracte1er", "relEncaisse1er", "relContracteTous", "relEncaisseTous", "signaturesClients"]) {
       o[f] = 0;
       for (const t of ["C1", "C2", "D1", "D2"]) o[`${f}_${t}`] = 0;
     }
@@ -323,11 +328,22 @@ function recalculerParClient(callsBooked, leads, contrats, paiements = [], conta
     if (!idsClient.length) continue;
     const idClient = idsClient[0];
     if (clientsDejaVus.has(idClient)) continue; // un client = un seul lead d'origine
-    const mesContrats = contratsParClient[idClient] || [];
-    if (!mesContrats.length) continue;
+    const tousContrats = contratsParClient[idClient] || [];
+    if (!tousContrats.length) continue;
+    // Regle 2026-12-08 : un client = au moins un contrat avec cash (montantRecu > 0). Les contrats signes non encaisses
+    // ne comptent ni comme client ni dans contracteTous.
+    const mesContrats = tousContrats.filter((k) => (k.montantRecu || 0) > 0);
 
     const ligneLead = ligneParLeadViaCall[lead._id] || (lead.capteLe ? { jour: jourParis(lead.capteLe), canal: lead.canal || SANS, produit: lead.produit || SANS } : null);
     if (!ligneLead) continue;
+    if (!mesContrats.length) {
+      // Signe mais jamais encaisse : pas un client. On le trace seulement dans "signaturesClients" (jour de 1re signature).
+      const dSig = tousContrats.map((k) => String(k.dateSignature || "")).filter(Boolean).sort()[0] || "";
+      const lg = cleLigne(dSig ? dSig.slice(0, 10) : ligneLead.jour, ligneLead.canal, ligneLead.produit);
+      const ps = (parIdAcquisition[lg] = parIdAcquisition[lg] || champsClientVides());
+      ps.signaturesClients += 1;
+      continue;
+    }
     clientsDejaVus.add(idClient);
 
     const dates = mesContrats.map((k) => String(k.dateSignature || "")).filter(Boolean).sort();
@@ -363,6 +379,7 @@ function recalculerParClient(callsBooked, leads, contrats, paiements = [], conta
       p[`${champ}_${typeDuClient}`] += v;
     };
     ajouter("clients", 1);
+    p.signaturesClients += 1; // un client encaisse est aussi un client signe
     ajouter("contracte1er", c1);
     ajouter("encaisse1er", e1);
     ajouter("contracteTous", cTcontracte);
@@ -417,6 +434,7 @@ export default async function handler(req, res) {
     // contrats du meme client signes le meme jour (ex. abonnement Media Buying
     // pris en option avec un pack). Une seule vente, montant = somme.
     const montantContrat = new Map(contrats.map((k) => [k._id, k.montantTotal || 0]));
+    const recuContrat = new Map(contrats.map((k) => [k._id, k.montantRecu || 0]));
     const encaisseContrat = new Map(contrats.map((k) => [k._id, k.caNet || 0]));
     const contratsParClientJour = new Map();
     const contratParId = new Map(contrats.map((k) => [k._id, k]));
@@ -442,9 +460,12 @@ export default async function handler(req, res) {
       }
       for (const id of [...ids]) if (reclames.has(id)) ids.delete(id);
       ids.forEach((id) => reclames.add(id));
-      c.vente = ids.size > 0 ? 1 : 0;
-      c.montant = [...ids].reduce((t, id) => t + (montantContrat.get(id) || 0), 0);
-      c.encaisse = [...ids].reduce((t, id) => t + (encaisseContrat.get(id) || 0), 0);
+      // Regle 2026-12-08 : SIGNATURE = contrat existant ; VENTE = au moins un contrat avec montantRecu > 0.
+      c.signature = ids.size > 0 ? 1 : 0;
+      c.vente = [...ids].some((id) => (recuContrat.get(id) || 0) > 0) ? 1 : 0;
+      c.montant = c.vente === 1 ? [...ids].reduce((t, id) => t + (montantContrat.get(id) || 0), 0) : 0;
+      c.encaisse = c.vente === 1 ? [...ids].reduce((t, id) => t + (encaisseContrat.get(id) || 0), 0) : 0;
+      c.montantSigneNonEncaisse = c.vente === 0 ? [...ids].reduce((t, id) => t + (montantContrat.get(id) || 0), 0) : 0;
       // Jour de signature (le plus ancien des contrats du call) : la vente et son CA sont rangés a cette date.
       const datesSignature = [...ids].map((id) => String((contratParId.get(id) || {}).dateSignature || "").slice(0, 10)).filter(Boolean).sort();
       c.jourSignature = datesSignature[0] || null;
@@ -461,7 +482,7 @@ export default async function handler(req, res) {
         vide[nomRel(f) + suf] = 0;
       }
     }
-    const videClient = { clients: 0, contracte1er: 0, encaisse1er: 0, contracteTous: 0, encaisseTous: 0, relClients: 0, relContracte1er: 0, relEncaisse1er: 0, relContracteTous: 0, relEncaisseTous: 0 };
+    const videClient = { signaturesClients: 0, clients: 0, contracte1er: 0, encaisse1er: 0, contracteTous: 0, encaisseTous: 0, relClients: 0, relContracte1er: 0, relEncaisse1er: 0, relContracteTous: 0, relEncaisseTous: 0 };
 
     // Lignes = depense ACQUISITION + comptages calcules. On cree une ligne des
     // qu'un lead, un call ou un client existe sur une cle sans depense.
@@ -538,6 +559,9 @@ export default async function handler(req, res) {
         encaisse1er: cl.encaisse1er,
         contracteTous: cl.contracteTous,
         encaisseTous: cl.encaisseTous,
+        signaturesClients: cl.signaturesClients,
+        signatures: r.signatures,
+        signeNonEncaisse: r.signeNonEncaisse,
       };
     });
 

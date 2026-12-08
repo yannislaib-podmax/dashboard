@@ -23,6 +23,7 @@ const TABLE_CONTRATS = "tbl3SDo8VkXxXdzdA";
 const CHAMPS_CONTRATS = {
   fldlhedw3iJNyAITQ: "dateSignature",
   fldz1nshv9SfQLn04: "montantTotal",
+  fldcExyrANUkkgBP5: "montantRecu", // cash collecté avant remboursement : une VENTE exige montantRecu > 0 (règle 2026-12-08)
   fldy8OIvfHdsHTCCm: "caNet", // CA net = montant reçu - remboursé (encaissé avant frais plateforme)
   fldm0apf8f0JU1AIF: "clients", // lien CONTRATS -> CLIENTS
   fldzWxYVXBe3ZOqN5: "typeAchat", // NOUVEAU / RENOUVELLEMENT / ADDITIONNEL
@@ -218,6 +219,23 @@ async function lireLignesAcquisition() {
 
 const ids = (brut) => String(brut || "").split(", ").filter(Boolean);
 
+// Règle 2026-12-08 : SIGNATURE = contrat créé ; VENTE = groupe (client | jour de signature) dont au moins un contrat a
+// montantRecu > 0. Renvoie les contrats des groupes encaissés (ventes) et ceux des groupes sans cash (signé non encaissé).
+export function separerVentes(signes) {
+  const groupes = new Map();
+  for (const k of signes) {
+    const cl = ids(k.clients);
+    const jour = String(k.dateSignature || "").slice(0, 10);
+    const cle = cl.length ? `${[...cl].sort().join("+")}|${jour}` : `${k._id}|${jour}`;
+    if (!groupes.has(cle)) groupes.set(cle, []);
+    groupes.get(cle).push(k);
+  }
+  const ventes = [];
+  const nonEncaisses = [];
+  for (const ks of groupes.values()) (ks.some((k) => (k.montantRecu || 0) > 0) ? ventes : nonEncaisses).push(...ks);
+  return { ventes, nonEncaisses };
+}
+
 function calculerSemaine(lignes, paiements, contrats, lundi) {
   const jours = Array.from({ length: 7 }, (_, i) => plusJours(lundi, i));
   const debut = jours[0];
@@ -228,7 +246,10 @@ function calculerSemaine(lignes, paiements, contrats, lundi) {
   const echeances = paiements.filter((p) => p.date && String(p.date).slice(0, 10) >= debut && String(p.date).slice(0, 10) <= fin && !statutExclu.has(p.statut));
 
   // Signatures de la semaine : jour de dateSignature (règle du dashboard : ventes et CA au jour de signature).
-  const signes = contrats.filter((k) => k.dateSignature && String(k.dateSignature).slice(0, 10) >= debut && String(k.dateSignature).slice(0, 10) <= fin);
+  const signesTous = contrats.filter((k) => k.dateSignature && String(k.dateSignature).slice(0, 10) >= debut && String(k.dateSignature).slice(0, 10) <= fin);
+  // Seuls les groupes encaissés sont des ventes ; les autres sont « signés non encaissés » (ni vente, ni client, ni CA contracté).
+  const { ventes: signes, nonEncaisses } = separerVentes(signesTous);
+  const clientsSignesTous = new Set(signesTous.flatMap((k) => ids(k.clients)));
   const idsSignes = new Set(signes.map((k) => k._id));
   const clientsDe = (ks) => new Set(ks.flatMap((k) => ids(k.clients)));
   const clientsSignes = clientsDe(signes);
@@ -284,6 +305,9 @@ function calculerSemaine(lignes, paiements, contrats, lundi) {
     salesR1: somme(lignesSem, "ventes"), // ventes issues d'un call Closing R1 (entonnoir)
     sales: clientsSignes.size, // clients ayant signé dans la semaine
     contrats: signes.length,
+    signatures: clientsSignesTous.size, // clients ayant signé (encaissé ou non), même grain que « sales »
+    contratsSignes: signesTous.length,
+    signeNonEncaisse: somme(nonEncaisses, "montantTotal"), // contrats signés sans cash : hors ventes et hors CA contracté
     clients: nouveauxClients.size, // nouveaux clients (au moins un contrat NOUVEAU)
     signed: somme(signes, "montantTotal"), // CA contracté
     encSign: somme(signes, "caNet"), // encaissé sur les contrats signés dans la semaine
@@ -744,6 +768,10 @@ export function construireBilan({ lignes, paiements, contrats = [], track = { le
     meta: {
       perimetre: "Calls : Closing R1 (vue par défaut du dashboard), RDV au jour de prise, calls tenus au jour du RDV · Ventes et CA : contrats signés dans la semaine (jour de signature, comme la page Sales Team)",
       ventes: "Ventes = clients ayant signé dans la semaine ; nouveaux clients = au moins un contrat de type NOUVEAU ; CA contracté = montant total des contrats ; encaissé = CA net des contrats signés dans la semaine",
+      regleVente: "Vente = au moins un euro encaissé (montantRecu > 0) sur le client/jour de signature ; signé non encaissé = ni vente, ni client, ni CA contracté",
+      signatures: T.signatures,
+      contratsSignes: T.contratsSignes,
+      signeNonEncaisse: arrondi2(T.signeNonEncaisse),
       collecte: "Échéances PAIEMENTS datées dans la semaine, hors Annulé / Remboursé",
       coutsManquants: "Un jour sans lead ou sans call booké reprend la moyenne de la semaine dans les courbes quotidiennes (totaux inchangés)",
     },

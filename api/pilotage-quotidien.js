@@ -34,7 +34,7 @@ const CHAMPS = {
 
 const TABLE_CONTRATS = "tbl3SDo8VkXxXdzdA";
 // CA net = reçu − remboursé (avant frais). Ventes et CA sont datés de la SIGNATURE du contrat (règle unique, 2026-11-24).
-const CHAMPS_CONTRATS = { fldy8OIvfHdsHTCCm: "caNet", fldz1nshv9SfQLn04: "montantTotal", fldlhedw3iJNyAITQ: "dateSignature", fldm0apf8f0JU1AIF: "clients" };
+const CHAMPS_CONTRATS = { fldcExyrANUkkgBP5: "montantRecu", fldy8OIvfHdsHTCCm: "caNet", fldz1nshv9SfQLn04: "montantTotal", fldlhedw3iJNyAITQ: "dateSignature", fldm0apf8f0JU1AIF: "clients" };
 
 async function lireEncaisseContrats(token) {
   const map = new Map();
@@ -51,6 +51,7 @@ async function lireEncaisseContrats(token) {
     for (const enr of d.records) {
       const f = enr.fields;
       map.set(enr.id, {
+        montantRecu: Number(f.fldcExyrANUkkgBP5) || 0, // cash collecté avant remboursement : une VENTE exige > 0 (règle 2026-12-08)
         caNet: Number(f.fldy8OIvfHdsHTCCm) || 0,
         montantTotal: Number(f.fldz1nshv9SfQLn04) || 0,
         dateSignature: String(f.fldlhedw3iJNyAITQ || "").slice(0, 10),
@@ -133,6 +134,8 @@ function regrouperParJour(appels, encaisseContrat = new Map()) {
         noShow: 0,
         annules: 0,
         ventes: 0,
+        signatures: 0, // contrats signés (groupe client|jour), encaissés ou non
+        signeNonEncaisse: 0, // montant total des signatures sans cash (ni vente, ni CA contracté)
         contracte: 0,
         encaisse: 0,
       });
@@ -180,11 +183,18 @@ function regrouperParJour(appels, encaisseContrat = new Map()) {
       const produit = a.produit || "Autre";
       const cle = `${jour} | ${canal} | ${produit}`;
       if (!parCle.has(cle)) {
-        parCle.set(cle, { cle, jour, canal, produit, appelsPrevus: 0, appelsConclus: 0, honores: 0, noShow: 0, annules: 0, ventes: 0, contracte: 0, encaisse: 0 });
+        parCle.set(cle, { cle, jour, canal, produit, appelsPrevus: 0, appelsConclus: 0, honores: 0, noShow: 0, annules: 0, ventes: 0, signatures: 0, signeNonEncaisse: 0, contracte: 0, encaisse: 0 });
       }
       const l = parCle.get(cle);
+      l.signatures += 1;
+      const totalGroupe = ks.reduce((t, k) => t + k.montantTotal, 0);
+      if (!ks.some((k) => k.montantRecu > 0)) {
+        // Signé non encaissé : pas une vente, pas de CA contracté.
+        l.signeNonEncaisse += totalGroupe;
+        return;
+      }
       l.ventes += 1;
-      l.contracte += ks.reduce((t, k) => t + k.montantTotal, 0);
+      l.contracte += totalGroupe;
       l.encaisse += ks.reduce((t, k) => t + k.caNet, 0);
     });
 

@@ -216,10 +216,18 @@ export default async function handler(req, res) {
         if (!closerDuContrat.has(id)) closerDuContrat.set(id, c.closer);
       }
     }
+    let signaturesNonEncaissees = 0;
+    let signeNonEncaisse = 0;
     const closerDesContratsEligibles = new Map(); // id contrat -> closer (contrats comptes dans l'Arène)
     for (const k of contrats) {
       if (k.typeAchat !== "NOUVEAU" || k.typeContrat !== "Prestation") continue;
       if (k.statutContrat === "Annulé" || k.statutContrat === "Remboursé") continue;
+      // Règle 2026-12-08 : sans cash (montantRecu = 0) le contrat est signé non encaissé, pas une vente : aucun événement.
+      if (!((k.montantRecu || 0) > 0)) {
+        signaturesNonEncaissees += 1;
+        signeNonEncaisse += k.montantTotal || 0;
+        continue;
+      }
       const pack = packDe(k.produit);
       const date = jourParis(k.dateSignature);
       if (!pack || !date) continue;
@@ -294,6 +302,8 @@ export default async function handler(req, res) {
       tarifs: { call: TARIF_CALL, pack: TARIF_PACK },
       aujourdhui: jourParis(new Date().toISOString()),
       evenements,
+      signaturesNonEncaissees,
+      signeNonEncaisse,
       encaissements,
       closersActifs: [...actifs].sort(),
       followups,

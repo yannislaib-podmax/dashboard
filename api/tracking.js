@@ -56,6 +56,7 @@ const CHAMPS_CONTRATS = {
   fldz1nshv9SfQLn04: "montantTotal",
   fldlhedw3iJNyAITQ: "dateSignature",
   fldm0apf8f0JU1AIF: "clients", // lien CONTRATS -> CLIENTS (ids joints par ", ")
+  fldcExyrANUkkgBP5: "montantRecu", // cash collecte avant remboursement : une VENTE exige montantRecu > 0 (regle 2026-12-08)
   fldy8OIvfHdsHTCCm: "caNet", // CA net = montant recu - rembourse (encaisse AVANT frais plateforme)
   fldzWxYVXBe3ZOqN5: "typeAchat", // NOUVEAU / RENOUVELLEMENT / ADDITIONNEL : cycle de vente mesure sur le 1er achat uniquement
 };
@@ -192,6 +193,8 @@ export default async function handler(req, res) {
     // Montant par contrat (abonnements compris).
     const montantContrat = new Map(contratsBrut.map((k) => [k._id, k.montantTotal || 0]));
     const encaisseContrat = new Map(contratsBrut.map((k) => [k._id, k.caNet || 0]));
+    // Regle 2026-12-08 : SIGNATURE = contrat cree ; VENTE = au moins un euro encaisse (montantRecu > 0) sur le groupe.
+    const aCash = (ks) => ks.some((k) => (k.montantRecu || 0) > 0);
     const etendre = contratsAvecFreres(contratsBrut);
     const contratsDuCall = (r) => etendre(String(r.contrats || "").split(", ").filter(Boolean));
 
@@ -221,6 +224,7 @@ export default async function handler(req, res) {
         const ks = ids.map((id) => contratParId.get(id)).filter(Boolean);
         const sig = ks.map((k) => String(k.dateSignature || "").slice(0, 10)).filter(Boolean).sort()[0];
         const mesurable = contactId != null && ks.some((k) => k.typeAchat === "NOUVEAU");
+        const estVente = aCash(ks);
         return {
           cycleLead: mesurable ? joursEntre(captureContact.get(contactId), sig) : null,
           ...reste,
@@ -228,8 +232,10 @@ export default async function handler(req, res) {
           viaSetter: contactId != null && contactsSetter.has(contactId),
           setterNom: contactId != null ? contactsSetter.get(contactId) || "" : "",
           typeAppel: reste.typeAppel === "Closing" ? "Closing" : "Rattrapage",
-          vente: ids.length > 0 ? 1 : 0,
-          montant: ids.reduce((t, id) => t + montantContrat.get(id), 0),
+          vente: estVente ? 1 : 0,
+          signature: ids.length > 0 ? 1 : 0,
+          signeNonEncaisse: ids.length > 0 && !estVente ? ids.reduce((t, id) => t + montantContrat.get(id), 0) : 0,
+          montant: estVente ? ids.reduce((t, id) => t + montantContrat.get(id), 0) : 0,
           encaisse: ids.reduce((t, id) => t + (encaisseContrat.get(id) || 0), 0),
         };
       });
@@ -239,6 +245,7 @@ export default async function handler(req, res) {
     // retire vente/CA des lignes de call et ajoute celles-ci. Un contrat n'est compte qu'une fois.
     const reclames = new Set();
     const ventes = [];
+    const signaturesNonEncaissees = [];
     rdvBrut
       .filter((r) => r.typeAppel === "Closing" || estRattrapage(r))
       .map((brut, i) => ({ brut, ligne: rdv[i] }))
@@ -250,15 +257,26 @@ export default async function handler(req, res) {
         const ks = ids.map((id) => contratParId.get(id)).filter(Boolean);
         const signature = ks.map((k) => String(k.dateSignature || "").slice(0, 10)).filter(Boolean).sort()[0];
         if (!signature) return;
-        ventes.push({
+        const base = {
           ...ligne,
           jour: signature,
           venteSeule: true,
           present: 0,
           conclu: 0,
           annule: 0,
+        };
+        const total = ks.reduce((t, k) => t + (k.montantTotal || 0), 0);
+        if (!aCash(ks)) {
+          // Signe non encaisse : ni vente, ni CA contracte, ni nouveau client.
+          signaturesNonEncaissees.push({ ...base, vente: 0, signature: 1, signeNonEncaisse: total, montant: 0, encaisse: 0 });
+          return;
+        }
+        ventes.push({
+          ...base,
           vente: 1,
-          montant: ks.reduce((t, k) => t + (k.montantTotal || 0), 0),
+          signature: 1,
+          signeNonEncaisse: 0,
+          montant: total,
           encaisse: ks.reduce((t, k) => t + (k.caNet || 0), 0),
         });
       });
@@ -272,6 +290,9 @@ export default async function handler(req, res) {
       leads,
       rdv,
       ventes,
+      signaturesNonEncaissees,
+      nbSignatures: ventes.length + signaturesNonEncaissees.length,
+      signeNonEncaisse: signaturesNonEncaissees.reduce((t, v) => t + v.signeNonEncaisse, 0),
     });
   } catch (erreur) {
     return res.status(502).json({ erreur: String(erreur.message || erreur) });

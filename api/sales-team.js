@@ -206,6 +206,10 @@ export default async function handler(req, res) {
     // Contrats lies a un call.
     const etendre = contratsAvecFreres(contratsBrut);
     const liensContrats = (c) => etendre(String(c.contrats || "").split(", ").filter(Boolean));
+    // Regle 2026-12-08 : une VENTE = au moins un contrat du groupe avec du cash collecte (montantRecu > 0).
+    const recuContrat = new Map(contratsBrut.map((k) => [k._id, k.montantRecu || 0]));
+    const groupeEncaisse = (ids) => ids.some((id) => (recuContrat.get(id) || 0) > 0);
+    const estVente = (c) => groupeEncaisse(liensContrats(c));
 
     const leads = leadsBrut
       .filter((l) => l.setter) // un lead jamais assigné à un setter n'a rien à faire ici
@@ -260,6 +264,8 @@ export default async function handler(req, res) {
       if (!ids.length || c.contactId == null) return { cycleRdv: null, cycleLead: null };
       const ks = ids.map((id) => contratsBrut.find((k) => k._id === id)).filter(Boolean);
       if (!ks.some((k) => k.typeAchat === "NOUVEAU")) return { cycleRdv: null, cycleLead: null };
+      // Regle 2026-12-08 : pas de cycle de vente sans cash collecte (signe non encaisse = pas une vente).
+      if (!ks.some((k) => (k.montantRecu || 0) > 0)) return { cycleRdv: null, cycleLead: null };
       const sig = ks.map((k) => String(k.dateSignature || "").slice(0, 10)).filter(Boolean).sort()[0];
       return {
         cycleRdv: joursEntre(premierRdvContact.get(c.contactId), sig),
@@ -294,14 +300,17 @@ export default async function handler(req, res) {
           issue: c.issue,
           motif: c.motif || null,
           rangR: c.rangR,
-          montant: liensContrats(c).reduce((t, id) => t + montantContrat.get(id), 0),
-          encaisse: liensContrats(c).reduce((t, id) => t + (encaisseContrat.get(id) || 0), 0),
+          montant: estVente(c) ? liensContrats(c).reduce((t, id) => t + montantContrat.get(id), 0) : 0,
+          encaisse: estVente(c) ? liensContrats(c).reduce((t, id) => t + (encaisseContrat.get(id) || 0), 0) : 0,
+          // SIGNATURE (contrat cree) vs VENTE (au moins 1 euro encaisse) : regle 2026-12-08.
+          signature: liensContrats(c).length > 0 ? 1 : 0,
+          signeNonEncaisse: !estVente(c) ? liensContrats(c).reduce((t, id) => t + montantContrat.get(id), 0) : 0,
           source: c.source,
           canal: c.canal,
           produit: c.produit,
           present: c.present || 0,
           conclu: c.conclu || 0,
-          vente: liensContrats(c).length > 0 ? 1 : 0,
+          vente: estVente(c) ? 1 : 0,
           ...cycleDe(c),
         };
       });
@@ -313,6 +322,7 @@ export default async function handler(req, res) {
     const parIdContrat = new Map(contratsBrut.map((k) => [k._id, k]));
     const reclames = new Set();
     const ventes = [];
+    const signaturesNonEncaissees = [];
     callsBrutRetenus
       .map((brut, i) => ({ brut, ligne: calls[i] }))
       .sort((a, b) => String(a.brut.jourRdvDt || "").localeCompare(String(b.brut.jourRdvDt || "")))
@@ -323,6 +333,25 @@ export default async function handler(req, res) {
         const ks = ids.map((id) => parIdContrat.get(id)).filter(Boolean);
         const signature = ks.map((k) => String(k.dateSignature || "").slice(0, 10)).filter(Boolean).sort()[0];
         if (!signature) return;
+        if (!groupeEncaisse(ids)) {
+          // Signe non encaisse : ni vente, ni CA contracte/encaisse. Trace a part (meme grain que les ventes).
+          signaturesNonEncaissees.push({
+            ...ligne,
+            jour: signature,
+            venteSeule: true,
+            statut: "Signe non encaisse",
+            issue: null,
+            motif: null,
+            present: 0,
+            conclu: 0,
+            vente: 0,
+            signature: 1,
+            montant: 0,
+            encaisse: 0,
+            signeNonEncaisse: ks.reduce((t, k) => t + (k.montantTotal || 0), 0),
+          });
+          return;
+        }
         ventes.push({
           ...ligne,
           jour: signature,
@@ -334,6 +363,8 @@ export default async function handler(req, res) {
           present: 0,
           conclu: 0,
           vente: 1,
+          signature: 1,
+          signeNonEncaisse: 0,
           montant: ks.reduce((t, k) => t + (k.montantTotal || 0), 0),
           encaisse: ks.reduce((t, k) => t + (k.caNet || 0), 0),
         });
@@ -360,6 +391,22 @@ export default async function handler(req, res) {
       soldes[closer].nb += 1;
     }
 
+    // Compteurs par closer et global (meme grain que les ventes : groupe call -> contrats, date de signature).
+    const signaturesParCloser = {};
+    const cumul = (l, estV) => {
+      const nom = l.closer || "Sans closer";
+      const o = (signaturesParCloser[nom] = signaturesParCloser[nom] || { signatures: 0, ventes: 0, signeNonEncaisse: 0 });
+      o.signatures += 1;
+      if (estV) o.ventes += 1;
+      else o.signeNonEncaisse += l.signeNonEncaisse || 0;
+    };
+    ventes.forEach((l) => cumul(l, true));
+    signaturesNonEncaissees.forEach((l) => cumul(l, false));
+    const signaturesGlobal = Object.values(signaturesParCloser).reduce(
+      (t, o) => ({ signatures: t.signatures + o.signatures, ventes: t.ventes + o.ventes, signeNonEncaisse: t.signeNonEncaisse + o.signeNonEncaisse }),
+      { signatures: 0, ventes: 0, signeNonEncaisse: 0 },
+    );
+
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
 
     return res.status(200).json({
@@ -371,6 +418,9 @@ export default async function handler(req, res) {
       leads,
       calls,
       ventes,
+      signaturesNonEncaissees,
+      signaturesParCloser,
+      signaturesGlobal,
     });
   } catch (erreur) {
     return res.status(502).json({ erreur: String(erreur.message || erreur) });

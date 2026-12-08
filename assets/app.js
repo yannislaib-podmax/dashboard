@@ -2330,13 +2330,19 @@ function resiliationsDansPlage(a, b) {
 }
 
 function mesuresDirection(contrats, paiements, resiliations) {
+  // Règle 08/12/2026 : SIGNATURE = formulaire Closing rempli (contrat créé) ; VENTE = au moins un euro encaissé sur le contrat.
+  // Le CA contracté suit toutes les signatures ; ventes, clients et panier moyen ne comptent que les contrats encaissés.
   const caContracte = somme(contrats, "montantTotal");
+  const contratsVendus = contrats.filter((c) => (c.montantLtv || 0) > 0);
+  const caContracteVendu = somme(contratsVendus, "montantTotal");
+  const nbSignatures = new Set(contrats.map((c) => (idLie(c.client) || c.id) + "|" + c.dateSignature)).size;
+  const caSigneNonEncaisse = somme(contrats.filter((c) => !((c.montantLtv || 0) > 0)), "montantTotal");
   // CA encaissé = net reçu sur les contrats signés dans la période (règle unique 2026-11-24), pas la date de chaque paiement.
   const caEncaisse = somme(contrats, "caNet");
-  const nbClients = new Set(contrats.map((c) => idLie(c.client)).filter(Boolean)).size;
+  const nbClients = new Set(contratsVendus.map((c) => idLie(c.client)).filter(Boolean)).size;
   // Une vente = un client par jour de signature (comme Sales Team / Funnel / Tracking) : les contrats
   // d'un même client signés le même jour comptent pour une seule vente.
-  const nbVentes = new Set(contrats.map((c) => (idLie(c.client) || c.id) + "|" + c.dateSignature)).size;
+  const nbVentes = new Set(contratsVendus.map((c) => (idLie(c.client) || c.id) + "|" + c.dateSignature)).size;
 
   // Le taux de recouvrement ne doit compter que les échéances déjà ÉCHUES
   // (date passée). Une échéance à venir n'a simplement pas encore son tour —
@@ -2354,7 +2360,9 @@ function mesuresDirection(contrats, paiements, resiliations) {
     caEncaisse,
     nbClients,
     nbVentes,
-    panierMoyen: nbVentes ? caContracte / nbVentes : null,
+    nbSignatures,
+    caSigneNonEncaisse,
+    panierMoyen: nbVentes ? caContracteVendu / nbVentes : null,
     tauxRecouvrement: montantPrevuEchu > 0 ? montantRecuEchu / montantPrevuEchu : null,
     ltvMoyenne: nbClients ? somme(contrats, "montantLtv") / nbClients : null,
     resiliations,
@@ -2558,6 +2566,7 @@ function vueDirection() {
   if (bloc) {
     bloc.innerHTML = [
       carte("Taux de recouvrement", m.tauxRecouvrement === null ? "—" : pourcent(m.tauxRecouvrement), m.tauxRecouvrement === null ? "aucune échéance échue sur la période" : "sur les échéances déjà passées, hors à venir", ecart("tauxRecouvrement")),
+      carte("Signatures non encaissées", euros(m.caSigneNonEncaisse), `${nombre(m.nbSignatures - m.nbVentes)} signature${m.nbSignatures - m.nbVentes > 1 ? "s" : ""} sans paiement · ${nombre(m.nbVentes)} vente${m.nbVentes > 1 ? "s" : ""} (au moins 1 € encaissé) sur ${nombre(m.nbSignatures)} signées`, null),
       carte("LTV moyenne", m.ltvMoyenne === null ? "—" : euros(m.ltvMoyenne), m.nbClients ? null : "aucun client signé sur la période", ecart("ltvMoyenne")),
       carte("Résiliations", nombre(m.resiliations), null, ecart("resiliations", "dirResiliations")),
     ].join("");

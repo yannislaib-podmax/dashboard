@@ -49,6 +49,7 @@ const CHAMPS_CONTRATS = {
   fldlhedw3iJNyAITQ: "dateSignature",
   fldm0apf8f0JU1AIF: "clients",
   fldy8OIvfHdsHTCCm: "caNet",
+  fldcExyrANUkkgBP5: "montantRecu", // rollup : total recu (avant remboursement) ; vente = montantRecu > 0
 };
 
 // ---------------------------------------------------------------- utilitaires (copies de sales-team.js)
@@ -157,6 +158,8 @@ function preparer(leadsBrut, callsBrut, contratsBrut) {
   const encaisseContrat = new Map(contratsBrut.map((k) => [k._id, k.caNet || 0]));
   const etendre = contratsAvecFreres(contratsBrut);
   const liensContrats = (c) => etendre(String(c.contrats || "").split(", ").filter(Boolean));
+  // Regle 2026-12-08 : VENTE = au moins un contrat du groupe avec du cash collecte (montantRecu > 0) ; sinon simple SIGNATURE.
+  const groupeEncaisse = (ks) => ks.some((k) => (k.montantRecu || 0) > 0);
 
   const leads = leadsBrut
     .filter((l) => l.setter)
@@ -198,6 +201,7 @@ function preparer(leadsBrut, callsBrut, contratsBrut) {
   const parIdContrat = new Map(contratsBrut.map((k) => [k._id, k]));
   const reclames = new Set();
   const ventes = [];
+  const signaturesNonEncaissees = [];
   retenus
     .map((brut, i) => ({ brut, ligne: calls[i] }))
     .sort((a, b) => String(a.brut.jourRdvDt || "").localeCompare(String(b.brut.jourRdvDt || "")))
@@ -208,6 +212,22 @@ function preparer(leadsBrut, callsBrut, contratsBrut) {
       const ks = ids.map((id) => parIdContrat.get(id)).filter(Boolean);
       const signature = ks.map((k) => String(k.dateSignature || "").slice(0, 10)).filter(Boolean).sort()[0];
       if (!signature) return;
+      if (!groupeEncaisse(ks)) {
+        signaturesNonEncaissees.push({
+          ...ligne,
+          jour: signature,
+          venteSeule: true,
+          statut: "Signe non encaisse",
+          present: 0,
+          conclu: 0,
+          vente: 0,
+          signature: 1,
+          montant: 0,
+          encaisse: 0,
+          signeNonEncaisse: ks.reduce((t, k) => t + (k.montantTotal || 0), 0),
+        });
+        return;
+      }
       ventes.push({
         ...ligne,
         jour: signature,
@@ -216,26 +236,29 @@ function preparer(leadsBrut, callsBrut, contratsBrut) {
         present: 0,
         conclu: 0,
         vente: 1,
+        signature: 1,
+        signeNonEncaisse: 0,
         montant: ks.reduce((t, k) => t + (k.montantTotal || 0), 0),
         encaisse: ks.reduce((t, k) => t + (k.caNet || 0), 0),
       });
     });
 
-  return { leads, calls, ventes };
+  return { leads, calls, ventes, signaturesNonEncaissees };
 }
 
 const somme = (liste, cle) => liste.reduce((t, x) => t + (x[cle] || 0), 0);
 const dansSemaine = (j, w) => !!j && j >= w.debut && j <= w.fin;
 
 // Agregats Closer d'une semaine (calls au jour du RDV, ventes a la signature).
-function aggClosers({ calls, ventes }, w) {
+function aggClosers({ calls, ventes, signaturesNonEncaissees = [] }, w) {
   const venteCall = (c) => c.typeAppel !== "Diagnostic";
   const lignes = calls.filter((c) => venteCall(c) && dansSemaine(c.jour, w));
   const vs = ventes.filter((v) => venteCall(v) && dansSemaine(v.jour, w));
-  const noms = new Set([...lignes, ...vs].map((x) => x.closer || "Sans closer"));
+  const sne = signaturesNonEncaissees.filter((v) => venteCall(v) && dansSemaine(v.jour, w));
+  const noms = new Set([...lignes, ...vs, ...sne].map((x) => x.closer || "Sans closer"));
   const par = {};
   const un = (liste, nom) => liste.filter((x) => (x.closer || "Sans closer") === nom);
-  const calcul = (L, V) => {
+  const calcul = (L, V, N = []) => {
     const presents = somme(L, "present");
     const conclus = somme(L, "conclu");
     // Taux de PERFORMANCE sur R1 uniquement (comme l'ecran Closing du dashboard, SALES_CLOSING_RANG = "r1") ;
@@ -256,10 +279,13 @@ function aggClosers({ calls, ventes }, w) {
       closingTous: presents > 0 ? (somme(V, "vente") / presents) * 100 : null,
       ca: somme(V, "montant"),
       encaisse: somme(V, "encaisse"),
+      // Nouveaux champs (regle 2026-12-08) : signatures = ventes + signes non encaisses.
+      signatures: V.length + N.length,
+      signeNonEncaisse: somme(N, "signeNonEncaisse"),
     };
   };
-  noms.forEach((n) => (par[n] = calcul(un(lignes, n), un(vs, n))));
-  const total = calcul(lignes, vs);
+  noms.forEach((n) => (par[n] = calcul(un(lignes, n), un(vs, n), un(sne, n))));
+  const total = calcul(lignes, vs, sne);
   total.panier = total.ventes > 0 ? total.ca / total.ventes : null;
   return { par, total };
 }
