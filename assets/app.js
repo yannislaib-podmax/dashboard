@@ -2602,9 +2602,6 @@ function vueTresorerie() {
 
   const aujourdhui = AUJOURDHUI;
   const moisCourant = aujourdhui.slice(0, 7);
-  const finMois = moisPlus(moisCourant, 1) + "-01";
-  const dansJours = (n) => enIso(new Date(enDate(aujourdhui).getTime() + n * JOUR_MS));
-  const j30 = dansJours(30);
 
   // --- Encaissé réel (brut) : tout paiement avec un montant reçu, daté du jour réel d'encaissement
   // (Date encaissement, écrite par Make depuis le 08/12/2026) ; avant, on retombe sur la date d'échéance.
@@ -2638,8 +2635,8 @@ function vueTresorerie() {
   }).map((p) => ({ ...p, reste: num(p.montantPrevu) - num(p.montantRecu) }));
 
   const enRetard = echeances.filter((p) => p.datePaiement < aujourdhui);
-  const a30 = echeances.filter((p) => p.datePaiement >= aujourdhui && p.datePaiement <= j30);
-  const dansMois = echeances.filter((p) => p.datePaiement >= aujourdhui && p.datePaiement < finMois);
+  // Échéances non payées dont la date tombe dans le mois en cours (y compris celles déjà dépassées ce mois-ci).
+  const echeancesMois = echeances.filter((p) => p.datePaiement.slice(0, 7) === moisCourant);
 
   // --- Récurrent estimé : abonnements actifs × mensualité (montant total du contrat = mensualité).
   const abosActifs = DIRECTION_CONTRATS.filter(
@@ -2661,10 +2658,14 @@ function vueTresorerie() {
     (c) => c.typeContrat !== "Abonnement" && !STATUTS_CONTRAT_MORT.includes(c.statut) && passeFiltres({ contrat: [c.id] })
   ).reduce((s, c) => s + Math.max(0, num(c.montantTotal) - num(c.montantLtv)), 0);
 
+  // Attendu sur le mois = déjà encaissé ce mois-ci + reste à payer ce mois-ci (échéances du mois non payées + mensualités d'abonnement pas encore reçues).
+  const resteMois = somme(echeancesMois, "reste") + recRestantMois;
+  const attenduMois = encaisseMois + resteMois;
+
   cartes.innerHTML = [
+    carte("Attendu sur le mois", euros(attenduMois), `${euros(encaisseMois)} déjà encaissé + ${euros(resteMois)} reste à payer · ${libelleMoisTreso(moisCourant)}`, null),
     carte("Encaissé sur la période", euros(encaissePeriode), anterieur > 0 ? `dont ${euros(anterieur)} de contrats signés un mois antérieur` : "par date de paiement, brut", null),
-    carte("À encaisser sous 30 jours", euros(somme(a30, "reste")), `${nombre(a30.length)} échéance${a30.length > 1 ? "s" : ""}, hors retard et récurrent`, null),
-    carte("En retard", euros(somme(enRetard, "reste")), `${nombre(enRetard.length)} échéance${enRetard.length > 1 ? "s" : ""} dépassée${enRetard.length > 1 ? "s" : ""}, non payée${enRetard.length > 1 ? "s" : ""}`, null),
+    carte("En retard (mois précédents)", euros(somme(enRetard.filter((p) => p.datePaiement.slice(0, 7) < moisCourant), "reste")), `échéances non payées dont la date est antérieure à ce mois (celles de ce mois sont dans « Reste à payer »)`, null),
     carte("Récurrent estimé / mois", euros(mrr), `${nombre(abosActifs.length)} abonnement${abosActifs.length > 1 ? "s" : ""} actif${abosActifs.length > 1 ? "s" : ""}${mrrAttente > 0 ? ` · +${euros(mrrAttente)}/mois en attente de démarrage (non compté)` : ""}`, null),
   ].join("");
 
@@ -2672,7 +2673,7 @@ function vueTresorerie() {
   if (cartes2) {
     cartes2.innerHTML = [
       carte("Encaissé ce mois-ci", euros(encaisseMois), libelleMoisTreso(moisCourant), null),
-      carte("Attendu d'ici fin de mois", euros(somme(dansMois, "reste") + recRestantMois), `${euros(somme(dansMois, "reste"))} d'échéances + ${euros(recRestantMois)} de récurrent estimé (mensualités pas encore reçues ce mois-ci)`, null),
+      carte("Reste à payer ce mois-ci", euros(resteMois), `${euros(somme(echeancesMois, "reste"))} d'échéances + ${euros(recRestantMois)} de récurrent estimé`, null),
       carte("Reste à encaisser (prestations)", euros(resteGlobal), "total contracté − déjà reçu, contrats non clos", null),
       carte(
         "Retard moyen de paiement",
@@ -2685,85 +2686,107 @@ function vueTresorerie() {
     ].join("");
   }
 
-  // --- Graphique mensuel : 6 derniers mois encaissés puis 3 mois à venir.
+  DERNIER_TRESO = { recus, echeances, mrr, moisCourant, aujourdhui, num };
+  graphiqueTresorerie();
+}
+
+// Graphique Trésorerie : encaissé réel / échéances non payées / récurrent estimé, au jour, à la semaine, au mois ou à l'année.
+let GRANULARITE_TRESO = "mois";
+let DERNIER_TRESO = null;
+
+function graphiqueTresorerie() {
   const cible = document.getElementById("tresorerie-graph");
-  if (cible) {
-    const debutMois = moisPlus(moisCourant, -5);
-    const mois = [];
-    for (let m = debutMois; m <= moisPlus(moisCourant, 3); m = moisPlus(m, 1)) mois.push(m);
+  if (!cible || !DERNIER_TRESO) return;
+  const { recus, echeances, mrr, moisCourant, aujourdhui, num } = DERNIER_TRESO;
+  const g = GRANULARITE_TRESO;
 
-    const blocs = mois.map((m) => {
-      const reel = recus.filter((p) => p.dEnc.slice(0, 7) === m).reduce((s, p) => s + num(p.montantRecu), 0);
-      const prevu = echeances.filter((p) => p.datePaiement.slice(0, 7) === m).reduce((s, p) => s + p.reste, 0);
-      // Le récurrent estimé n'a de sens que pour le mois en cours et les suivants.
-      const rec = m >= moisCourant ? mrr : 0;
-      return { m, reel, prevu, rec };
-    });
+  // Fenêtre affichée selon la granularité : un peu de passé, un peu de futur.
+  const decaleJours = (n) => enIso(new Date(enDate(aujourdhui).getTime() + n * JOUR_MS));
+  const annee = Number(aujourdhui.slice(0, 4));
+  const fenetre = {
+    jour: [decaleJours(-29), decaleJours(30)],
+    semaine: [decaleJours(-8 * 7), decaleJours(8 * 7)],
+    mois: [moisPlus(moisCourant, -5) + "-01", moisPlus(moisCourant, 3) + "-28"],
+    annee: [`${annee - 1}-01-01`, `${annee}-12-31`],
+  }[g];
 
-    const max = Math.max(1, ...blocs.flatMap((b) => [b.reel, b.prevu, b.rec]));
-    const h = (v) => Math.round((v / max) * 100);
+  // Vue « jour » : decoupagePeriodesEtendu attend la liste de tous les jours ; les autres vues se contentent des bornes.
+  let joursFenetre = fenetre;
+  if (g === "jour") {
+    joursFenetre = [];
+    for (let d = enDate(fenetre[0]); enIso(d) <= fenetre[1]; d = new Date(d.getTime() + JOUR_MS)) joursFenetre.push(enIso(d));
+  }
 
-    const legende = `
-      <div class="legende-graph">
-        <span><i class="b-dir-encaisse"></i>Encaissé réel</span>
-        <span><i class="b-dir-contracte"></i>Échéances non payées</span>
-        <span><i class="b-tres-rec"></i>Récurrent estimé</span>
-      </div>`;
+  const blocs = decoupagePeriodesEtendu(joursFenetre, g).map((b) => {
+    const reel = recus.filter((p) => p.dEnc >= b.debut && p.dEnc <= b.fin).reduce((s, p) => s + num(p.montantRecu), 0);
+    const prevu = echeances.filter((p) => p.datePaiement >= b.debut && p.datePaiement <= b.fin).reduce((s, p) => s + p.reste, 0);
+    // Récurrent estimé : une mensualité par mois à partir du mois en cours (vues Mois et Année uniquement).
+    let rec = 0;
+    if (g === "mois" && b.debut.slice(0, 7) >= moisCourant) rec = mrr;
+    if (g === "annee") {
+      const debutM = b.debut.slice(0, 7);
+      const finM = b.fin.slice(0, 7);
+      const premier = debutM > moisCourant ? debutM : moisCourant;
+      if (premier <= finM) {
+        const [a1, m1] = premier.split("-").map(Number);
+        const [a2, m2] = finM.split("-").map(Number);
+        rec = mrr * ((a2 - a1) * 12 + (m2 - m1) + 1);
+      }
+    }
+    return { ...b, reel, prevu, rec };
+  });
 
-    const colonnes = blocs
-      .map((b) => {
-        const libelle = libelleMoisTreso(b.m);
-        const bulle = `<strong>${libelle}${b.m === moisCourant ? " (en cours)" : b.m > moisCourant ? " (prévu)" : ""}</strong>
-          <span><i class="p-dir-encaisse"></i>Encaissé réel<b>${euros(b.reel)}</b></span>
-          <span><i class="p-dir-contracte"></i>Échéances non payées<b>${euros(b.prevu)}</b></span>
-          <span><i class="p-tres-rec"></i>Récurrent estimé<b>${euros(b.rec)}</b></span>`;
-        return `<div class="barre-col"${info(bulle)}>
-          <div class="zone">
-            <div class="groupe-barres">
-              <div class="barre b-dir-encaisse" data-hauteur="${h(b.reel)}"></div>
-              <div class="barre b-dir-contracte" data-hauteur="${h(b.prevu)}"></div>
-              <div class="barre b-tres-rec" data-hauteur="${h(b.rec)}"></div>
-            </div>
+  const toggle = `
+    <div class="toggle-granularite">
+      ${[["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"], ["annee", "Année"]]
+        .map(([k, l]) => `<button type="button" class="${g === k ? "actif" : ""}" data-granularite="${k}">${l}</button>`)
+        .join("")}
+    </div>`;
+
+  const max = Math.max(1, ...blocs.flatMap((b) => [b.reel, b.prevu, b.rec]));
+  const h = (v) => Math.round((v / max) * 100);
+
+  const legende = `
+    <div class="legende-graph">
+      <span><i class="b-dir-encaisse"></i>Encaissé réel</span>
+      <span><i class="b-dir-contracte"></i>Échéances non payées</span>
+      <span><i class="b-tres-rec"></i>Récurrent estimé${g === "jour" || g === "semaine" ? " (vue Mois ou Année)" : ""}</span>
+    </div>`;
+
+  const colonnes = blocs
+    .map((b) => {
+      const libelle = libellePeriodeEtendu(b, g);
+      const etat = b.fin < aujourdhui ? "" : b.debut <= aujourdhui ? " (en cours)" : " (à venir)";
+      const bulle = `<strong>${libelle}${etat}</strong>
+        <span><i class="p-dir-encaisse"></i>Encaissé réel<b>${euros(b.reel)}</b></span>
+        <span><i class="p-dir-contracte"></i>Échéances non payées<b>${euros(b.prevu)}</b></span>
+        <span><i class="p-tres-rec"></i>Récurrent estimé<b>${euros(b.rec)}</b></span>`;
+      return `<div class="barre-col"${info(bulle)}>
+        <div class="zone">
+          <div class="groupe-barres">
+            <div class="barre b-dir-encaisse" data-hauteur="${h(b.reel)}"></div>
+            <div class="barre b-dir-contracte" data-hauteur="${h(b.prevu)}"></div>
+            <div class="barre b-tres-rec" data-hauteur="${h(b.rec)}"></div>
           </div>
-          <div class="jour">${libelle}</div>
-        </div>`;
-      })
-      .join("");
+        </div>
+        <div class="jour">${libelle}</div>
+      </div>`;
+    })
+    .join("");
 
-    cible.innerHTML = legende + `<div class="histo-barres">${colonnes}</div>`;
-    brancherInfobulles(cible);
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        cible.querySelectorAll(".barre").forEach((b) => {
-          b.style.height = b.dataset.hauteur + "%";
-        });
-      }, 120)
-    );
-  }
-
-  // --- Tableau des échéances en retard et à venir.
-  const tableau = document.getElementById("tresorerie-echeances");
-  if (tableau) {
-    const corps = echeances
-      .slice()
-      .sort((a, b) => String(a.datePaiement).localeCompare(String(b.datePaiement)))
-      .slice(0, 60)
-      .map((p) => {
-        const c = contratDe(p);
-        const retard = p.datePaiement < aujourdhui;
-        return `<tr>
-          <td>${p.datePaiement}</td>
-          <td>${p.idPaiement ?? "—"}</td>
-          <td>${c ? c.produit ?? "—" : "—"}</td>
-          <td>${retard ? '<span class="tag-retard">En retard</span>' : p.statutPaiement ?? "—"}</td>
-          <td>${euros(p.reste)}</td>
-        </tr>`;
-      })
-      .join("");
-    tableau.innerHTML = corps
-      ? `<table><thead><tr><th>Échéance</th><th>Paiement</th><th>Produit</th><th>Statut</th><th>Reste à payer</th></tr></thead><tbody>${corps}</tbody></table>`
-      : `<div style="padding:28px;color:var(--txt3)">Aucune échéance en attente.</div>`;
-  }
+  cible.innerHTML = toggle + legende + `<div class="histo-barres">${colonnes}</div>`;
+  brancherInfobulles(cible);
+  brancherToggleGranularite(cible, (nouvelle) => {
+    GRANULARITE_TRESO = nouvelle;
+    graphiqueTresorerie();
+  });
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      cible.querySelectorAll(".barre").forEach((b) => {
+        b.style.height = b.dataset.hauteur + "%";
+      });
+    }, 120)
+  );
 }
 
 /* ------------------------------------------------------------------ */
