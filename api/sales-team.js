@@ -61,6 +61,8 @@ const CHAMPS_CALL_BOOKED = {
   fldIJJbmVTPBFHt1o: "issue",
   fldKOzi8a88A3EQ7O: "motif", // motif iClosed du call : ADMIN_CANCELLED = annule par le closer, CONTACT_CANCELLED = annule par le prospect
   fldGrEX8JoVHL2wbD: "rangR",
+  fldyUeNX457ZW6J75: "prequalifiePar", // setter prequalif (ex. Simon) : rempli par Make 7687396 quand il s'assigne dans iClosed
+  fldyS2Q5hyZQ13IAK: "datePrequalif", // moment exact de la prequalif (= assignation iClosed)
   fld1GgVHXLLo54h8s: "montant",
   fldG440Cf4HAIkHEk: "source",
   fldONsYE6GNJUI15C: "canal",
@@ -286,6 +288,12 @@ export default async function handler(req, res) {
           // Jour ou la ligne a ete creee (prise du RDV / saisie de l'issue par le setter) : sert a dater
           // les contacts travailles par un setter sans ligne LEADS assignee.
           jourPris: jourParis(c.prisLe),
+          // Prequalif (setter qui appelle chaque call booke pour le confirmer) : horodatage exact du booking et de la
+          // prequalif (assignation iClosed de Simon, ecrite par Make 7687396). Les lignes SETTER- ne sont pas des bookings reels.
+          prisLeIso: c.prisLe || null,
+          datePrequalif: c.datePrequalif || null,
+          prequalifiePar: c.prequalifiePar || null,
+          bookingReel: !String(c.bookingId || "").startsWith("SETTER-"),
           contactId: c.contactId ?? null,
           // "Diagnostic" = call de SETTING uniquement (Booking ID "SETTER-"). Le Rattrapage garde son propre type.
           typeAppel: viaSetting ? "Setting" : rattrapage ? "Rattrapage" : c.typeAppel,

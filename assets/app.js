@@ -4342,9 +4342,22 @@ function salesToggleHtml(noms, actif, attribut) {
   );
 }
 
+// Personnes actives affichees dans les toggles (prenoms) : les anciens closers/setters restent dans les chiffres
+// ("Tous") mais n'ont plus de bouton. Ajouter un prenom ici pour afficher un nouvel arrivant (ex. "simon" pour le setter prequalif).
+const TOGGLES_ACTIFS = {
+  "sales-closing-filtre": ["peline", "fabrice", "hugo"],
+  "outbound-filtre": ["yacine"],
+};
 function brancherSalesToggle(id, noms, getActif, onChoix, rerender) {
   const zone = document.getElementById(id);
   if (!zone) return;
+  const actifs = TOGGLES_ACTIFS[id];
+  if (actifs) {
+    const premier = (n) => String(n).normalize("NFD").replace(/[̀-ͯ]/g, "").trim().split(/\s+/)[0].toLowerCase();
+    noms = noms.filter((n) => actifs.includes(premier(n)));
+    // Un filtre resté sur une personne devenue inactive retombe sur « Tous ».
+    if (getActif() !== "tout" && !noms.includes(getActif())) onChoix("tout");
+  }
   zone.innerHTML = salesToggleHtml(noms, getActif(), id);
   // `id` contient des tirets (ex: "sales-closing-filtre") : btn.dataset[id] ne
   // marche pas (dataset expose la version camelCase, pas la clé kebab-case
@@ -5674,6 +5687,40 @@ function vueOutbound() {
       carte("Contactés en moins de 24 h", rea.n ? pourcent(rea.p24h) : "—", rea.n ? `part des ${nombre(rea.n)} leads mesurés contactés dans les 24 h` : "—", null),
       carte("Pas encore contactés", nombre(nonContactes.length), nonContactes.length ? `dont ${nombre(nonContactes24h)} capturés il y a plus de 24 h` : "tous les leads assignés sont contactés", null),
     ].join("");
+
+  // Prequalif : un setter (Simon) appelle chaque call booke dans les 10 min pour le confirmer. Sa prequalif est horodatee par son
+  // assignation iClosed (Make 7687396 -> « Date prequalif » sur la ligne CALL BOOKED). Perimetre : vrais bookings (hors lignes SETTER-)
+  // pris sur la periode et depuis la 1re prequalif enregistree (avant, personne ne prequalifiait : « jamais appelé » serait faux).
+  const ciblePreq = document.getElementById(`${prefixeId}-prequalif`);
+  if (ciblePreq) {
+    const reels = SALES_CALLS.filter((c) => c.bookingReel && c.prisLeIso && c.contactId != null && ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel));
+    const debutPreq = reels.filter((c) => c.datePrequalif).map((c) => c.jourPris).sort()[0] || null;
+    const periodePreq = reels.filter((c) => debutPreq && c.jourPris >= debutPreq && dansPeriode({ jour: c.jourPris }));
+    const prequalifies = periodePreq.filter((c) => c.datePrequalif);
+    const delaisPreq = prequalifies
+      .map((c) => (Date.parse(c.datePrequalif) - Date.parse(c.prisLeIso)) / 60000)
+      .filter((x) => isFinite(x))
+      .map((x) => Math.max(0, x));
+    const sous10 = delaisPreq.filter((x) => x <= 10).length;
+    const nonPreq = periodePreq.filter((c) => !c.datePrequalif);
+    // « Jamais appelé » : call non annule, non prequalifie ; on laisse 10 min de marge aux calls pris a l'instant.
+    const jamaisAppeles = nonPreq.filter((c) => c.statut !== "Annulé" && Date.now() - Date.parse(c.prisLeIso) > 600000);
+    const tauxShow = (liste) => {
+      const conclus = liste.filter((c) => c.conclu).length;
+      return conclus ? liste.filter((c) => c.present).length / conclus : null;
+    };
+    const tauxAnnul = (liste) => (liste.length ? liste.filter((c) => c.statut === "Annulé").length / liste.length : null);
+    const parSetterPreq = new Map();
+    prequalifies.forEach((c) => parSetterPreq.set(c.prequalifiePar, (parSetterPreq.get(c.prequalifiePar) || 0) + 1));
+    ciblePreq.innerHTML = debutPreq
+      ? [
+          carte("Délai médian de préqualif", dureeCourte(mediane(delaisPreq)), delaisPreq.length ? `${nombre(delaisPreq.length)} calls préqualifiés depuis le ${jourCourt(debutPreq)} (${[...parSetterPreq.entries()].map(([n, v]) => `${n} : ${v}`).join(", ")})` : "aucun call préqualifié sur la période", null),
+          carte("Préqualifiés en moins de 10 min", delaisPreq.length ? pourcent(sous10 / delaisPreq.length) : "—", delaisPreq.length ? `${nombre(sous10)} sur ${nombre(delaisPreq.length)} appelés dans les 10 min qui suivent la prise du call` : "—", null),
+          carte("Calls jamais appelés", nombre(jamaisAppeles.length), periodePreq.length ? `sur ${nombre(periodePreq.length)} calls bookés depuis la 1re préqualif (${pourcent(ratio(jamaisAppeles.length, periodePreq.length))}), hors annulés` : "—", null),
+          carte("Show-up préqualifiés vs non", tauxShow(prequalifies) === null ? "—" : pourcent(tauxShow(prequalifies)), `non préqualifiés : ${tauxShow(nonPreq) === null ? "—" : pourcent(tauxShow(nonPreq))} · annulation ${tauxAnnul(prequalifies) === null ? "—" : pourcent(tauxAnnul(prequalifies))} contre ${tauxAnnul(nonPreq) === null ? "—" : pourcent(tauxAnnul(nonPreq))}`, null),
+        ].join("")
+      : carte("Préqualif", "—", "aucune préqualif enregistrée pour l'instant (le setter préqualif s'assigne le contact dans iClosed)", null);
+  }
 
   // Process respecte : part des leads avec une issue qui sont passes par « Contacted » avant (regle : appeler d'abord, issue ensuite).
   // Mesure uniquement a partir de decembre 2026 (date de mise en place de la regle) : avant, « Date contacte » n'est pas fiable.

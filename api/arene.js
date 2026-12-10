@@ -40,6 +40,7 @@ const AFFICHAGE = { jose: "José", seidi: "Seidi" };
 const CHAMPS_LEADS = {
   fldPQJPP97FujIbNm: "contactId",
   fldrhu8o1b2Oroz5b: "setter",
+  fldsTCF9f3IolFvV1: "dateAssignation", // moment ou le setter s'est assigne le lead (iClosed)
 };
 
 const CHAMPS_CALLS = {
@@ -49,6 +50,8 @@ const CHAMPS_CALLS = {
   fldFPd5SGaSFfImIE: "typeAppel",
   fldbZUTmmr0Nc2N7B: "closer",
   fldUxmqK72q9MWwJe: "statut",
+  fldOrfHds1MiMVehg: "prisLe", // moment ou le call a ete pris (booking)
+  fldyUeNX457ZW6J75: "prequalifiePar", // setter prequalif (ex. Simon), ecrit par le scenario Make "Setter assigne"
   fldKOzi8a88A3EQ7O: "motif", // FOLLOW_UP_SCHEDULE = le prospect doit etre relance
   fldONsYE6GNJUI15C: "canal",
   fldMwFYDRawbXErDX: "utmMedium",
@@ -137,10 +140,17 @@ const NOM_CLOSER = {
   ryan: "Ramzi", // décision Yannis : les signatures de Ryan Khelil comptent pour Ramzi (closers uniquement)
   thibault: "Thibault Ducloux",
   thibaut: "Thibault Ducloux",
-  hugo: "Hugo Jaillard",
   fabrice: "Fabrice wamba",
 };
 function nomCloser(brut) {
+  // Deux Hugo distincts : Jaillard et Roussel. Le nom de famille vient du call lie au contrat ; sans lui (champ Closer du
+  // contrat = « Hugo Closer »), on garde « Hugo » plutot que de crediter la mauvaise personne.
+  const texte = String(brut || "").toLowerCase();
+  if (/^\s*hugo\b/.test(texte)) {
+    if (texte.includes("roussel")) return "Hugo Roussel";
+    if (texte.includes("jaillard")) return "Hugo Jaillard";
+    return "Hugo";
+  }
   const premier = norm(String(brut || "").trim().split(/\s+/)[0]);
   return NOM_CLOSER[premier] || String(brut || "").trim();
 }
@@ -170,8 +180,12 @@ export default async function handler(req, res) {
     ]);
 
     const setterDuContact = new Map();
+    const assignationDuContact = new Map();
     for (const l of leads) {
-      if (l.contactId != null && l.setter && !setterDuContact.has(l.contactId)) setterDuContact.set(l.contactId, l.setter);
+      if (l.contactId != null && l.setter && !setterDuContact.has(l.contactId)) {
+        setterDuContact.set(l.contactId, l.setter);
+        assignationDuContact.set(l.contactId, l.dateAssignation ? Date.parse(l.dateAssignation) : NaN);
+      }
     }
 
     const evenements = [];
@@ -204,7 +218,15 @@ export default async function handler(req, res) {
         });
       }
 
-      const setter = c.contactId != null ? setterDuContact.get(c.contactId) : null;
+      // Un seul payeur par call (30 EUR). Le setter paye est celui qui a declenche CE booking :
+      //  1) le setter du lead (ex. Yacine) s'il etait assigne AVANT que le call soit pris (no-show recupere puis rebooke) ;
+      //  2) sinon le setter prequalif ayant appele ce call (Simon) ;
+      //  3) sinon le setter du lead (comportement historique).
+      const setterLead = c.contactId != null ? setterDuContact.get(c.contactId) : null;
+      const assigneLe = c.contactId != null ? assignationDuContact.get(c.contactId) : NaN;
+      const priseLe = c.prisLe ? Date.parse(c.prisLe) : NaN;
+      const leadAvant = setterLead && Number.isFinite(assigneLe) && Number.isFinite(priseLe) && assigneLe < priseLe;
+      const setter = leadAvant ? setterLead : c.prequalifiePar ? String(c.prequalifiePar).trim() : setterLead;
       if (setter) evenements.push({ equipe: "setters", personne: setter, date, type: "show", gain: TARIF_CALL, valide: true });
     }
 

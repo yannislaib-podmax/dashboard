@@ -165,7 +165,11 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
 .op-mk.ok{background:var(--vert)}
 .op-badge{position:absolute;top:-34px;transform:translateX(-50%);font-weight:800;font-size:.82rem;padding:3px 10px;border-radius:9px;white-space:nowrap;color:var(--ambre);background:rgba(240,185,90,.12);border:1px solid rgba(240,185,90,.55)}
 .op-badge.ok{color:#06281a;background:var(--vert);border-color:var(--vert)}
-.op-badge.fin{transform:translateX(-100%)}
+.op-badge.deb{transform:translateX(-25%)}
+.regle h3{display:flex;justify-content:space-between;align-items:center;cursor:pointer;margin-bottom:0;user-select:none}
+.regle h3 .pl{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.1);font-size:1rem;line-height:1;color:var(--violet2)}
+.regle:not(.ferme) h3{margin-bottom:12px}
+.regle.ferme .rg{display:none}
 .op-foot{display:flex;justify-content:space-between;margin-top:8px;font-size:.78rem;color:var(--txt2)}.op-foot b{color:var(--txt)}
 .ligne.op .montant{color:var(--vert);font-size:1.5rem}.ligne.op .montant small{max-width:130px;margin-left:auto}
 .bonus{font-size:.78rem;margin-top:8px;color:var(--txt2)}.bonus b{color:var(--vert);font-weight:800}
@@ -259,7 +263,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,var(--violet2),var(--ma
   .ligne:active{background:rgba(255,255,255,.12)}
   .ligne.op{grid-template-columns:30px 40px minmax(0,1fr) auto;grid-template-areas:"rg av id mt" "bar bar bar bar";gap:10px 12px;padding:14px 14px 12px}
   .ligne.op .rang{grid-area:rg}.ligne.op .op-av{grid-area:av;width:40px;height:40px;font-size:1rem}.ligne.op .op-id{grid-area:id}.ligne.op .montant{grid-area:mt;font-size:1.15rem}.ligne.op .op-bar{grid-area:bar}.op-lbl{margin-bottom:34px}
-  .op-badge{font-size:.72rem;padding:2px 8px;top:-30px}
+  .op-badge{font-size:.72rem;padding:2px 6px;top:-30px}.op-badge .gf{display:none}
   .ligne .montant{font-size:1.05rem;max-width:104px;line-height:1.2}
   .ligne .montant small{font-size:.56rem;margin-top:3px}
   .ligne .rang{align-self:start}
@@ -488,10 +492,10 @@ function dateLisible(d) {
 
 // Ligne opérateur : barre de progression avec jalons et récompenses (bonus du mois).
 function ligneOp(p, i, total, ecart, pctLead, metaTxt, petit) {
-  const P = paliersEq(), max = P[P.length - 1][0], nb = p.palier.nb, op = etat.equipe === "operateurs", cl = etat.equipe === "closers", u = (n) => (cl ? eur(n) : n);
+  const P = paliersEq(), dernier = P[P.length - 1][0], max = dernier * 1.12, nb = p.palier.nb, op = etat.equipe === "operateurs", cl = etat.equipe === "closers", u = (n) => (cl ? eur(n) : n);
   const mk = P.map(([c, m], k) => {
-    const pos = c / max * 100, ok = nb >= c, fin = k === P.length - 1;
-    return `<span class="op-mk ${ok ? "ok" : ""}" style="left:${pos}%"></span><span class="op-badge ${ok ? "ok" : ""} ${fin ? "fin" : ""}" style="left:${pos}%">🎁 ${m} €</span>`;
+    const pos = c / max * 100, ok = nb >= c, fin = pos < 12 ? "deb" : "";
+    return `<span class="op-mk ${ok ? "ok" : ""}" style="left:${pos}%"></span><span class="op-badge ${ok ? "ok" : ""} ${fin ? "fin" : ""}" style="left:${pos}%"><span class="gf">🎁 </span>${m} €</span>`;
   }).join("");
   const s = (n) => (n > 1 ? "s" : ""), sv = p.palier.suivant, nomCall = (n) => (etat.equipe === "closers" ? "encaissés" : `call${s(n)}${op ? "" : ` présent${s(n)}`}`);
   return `<div class="carte ligne op" data-n="${esc(p.nom)}" style="--i:${i}">
@@ -501,10 +505,17 @@ function ligneOp(p, i, total, ecart, pctLead, metaTxt, petit) {
       <div class="meta">${metaTxt != null ? metaTxt : `${p.nb} ${nomCall(p.nb)} sur la période`}</div>
       <div class="piste"><i class="v" data-w="${pctLead}"></i></div>
       <div class="ecart">${ecart}</div></div>
-    <div class="op-bar"><div class="op-lbl">🎁 Bonus du mois</div><div class="op-track"><i data-w="${Math.min(100, nb / max * 100)}"></i>${mk}</div>
+    <div class="op-bar"><div class="op-lbl">🎁 Bonus du mois</div><div class="op-track"><i data-w="${Math.min(nb, dernier) / max * 100}"></i>${mk}</div>
       <div class="op-foot"><span>${p.palier.acquis ? `🎁 Bonus acquis : <b>${eur(p.palier.acquis)}</b>` : `<b>${u(nb)}</b> ${nomCall(nb)} ce mois`}</span><span>${sv ? `Encore <b>${u(p.palier.reste)}</b> ${cl ? "" : nomCall(p.palier.reste)} → 🎁 <b>${sv[1]} €</b>` : "Palier max atteint 👑"}</span></div></div>
     <div class="montant">${eur(total)}<small>${petit ? petit + "<br>" : ""}${p.palier.acquis ? `+ 🎁 ${eur(p.palier.acquis)} de bonus ce mois` : cl ? "" : "gains calls"}</small></div></div>`;
 }
+
+let regleOuverte = false;
+document.addEventListener("click", (e) => {
+  const h = e.target.closest(".regle h3"); if (!h) return;
+  regleOuverte = !regleOuverte;
+  const c = h.parentElement; c.classList.toggle("ferme", !regleOuverte); h.querySelector(".pl").textContent = regleOuverte ? "−" : "+";
+});
 
 function rendu(animer = true) {
   const eq = EQUIPES.find((e) => e.id === etat.equipe);
@@ -528,7 +539,7 @@ function rendu(animer = true) {
   const rg = document.getElementById("regle");
   if (closers && bonusActif()) {
     const P = paliersClosers(), obj = objectifDuMois(aujourdhui().slice(0, 7));
-    rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg">
+    rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg">
       <div class="rg-base"><b>130 – 300 €</b><span>par contrat soldé</span></div>
       <div class="rg-plus">+</div>
       <div class="rg-bonus"><div class="rg-t">🎁 Bonus du mois : objectif d’équipe ${eur(obj)} encaissés</div>
@@ -536,14 +547,14 @@ function rendu(animer = true) {
         <div class="rg-n">Ta part = objectif ÷ ${nbClosers()} closers actifs. Seul le cash <b>reçu pendant le mois</b> compte. Le bonus s’ajoute à tes commissions : un montant fixe en fin de mois, <b>le plus haut palier atteint</b> (non cumulé). Il dépend de ta part, pas des résultats des autres.</div></div></div></div>`;
   } else if (!closers) {
     const op = etat.equipe === "operateurs", nom = op ? "call" : "call présent";
-    rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg">
+    rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg">
       <div class="rg-base"><b>30 €</b><span>par ${nom}</span></div>
       <div class="rg-plus">+</div>
       <div class="rg-bonus"><div class="rg-t">🎁 Bonus mensuel selon ton nombre de ${op ? "calls" : "calls présents"} dans le mois</div>
         <div class="rg-ps">${paliersEq().map(([c, m]) => `<div class="rg-p"><small>${c} ${op ? "calls" : "présents"}</small><b>🎁 ${m} €</b></div>`).join("")}</div>
         <div class="rg-n">Le bonus s’ajoute aux 30 € par ${nom} : c’est le montant du <b>plus haut palier atteint</b> (non cumulé). Compteur remis à zéro le 1er du mois, bonus acquis dès le palier atteint.</div></div></div></div>`;
   } else {
-    rg.innerHTML = `<div class="carte regle"><h3>💰 Comment tu gagnes</h3><div class="rg"><div class="rg-base"><b>130 – 300 €</b><span>par contrat</span></div>
+    rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg"><div class="rg-base"><b>130 – 300 €</b><span>par contrat</span></div>
       <div class="rg-bonus"><div class="rg-ps"><div class="rg-p"><small>Scale</small><b>300 €</b></div><div class="rg-p"><small>Test</small><b>225 €</b></div><div class="rg-p"><small>Essentiel</small><b>130 €</b></div><div class="rg-p"><small>Validation</small><b>Soldé</b></div></div>
         <div class="rg-n">Par nouveau contrat, daté à la signature, <b>validé quand il est soldé en totalité</b>.</div></div></div></div>`;
   }
