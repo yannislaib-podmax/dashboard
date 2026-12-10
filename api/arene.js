@@ -166,6 +166,34 @@ function packDe(produit) {
   return null;
 }
 
+// Noms des cold callers EXACTEMENT comme dans le dash (onglets du Sheet cold call, via la web app Apps Script).
+// Cle de rattachement = slug de (utm || nom d'onglet), identique a ccSlug() du dash. Si le Sheet est
+// indisponible, on retombe sur le prenom de l'utm_content (comportement precedent).
+const slug = (s) =>
+  String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+async function nomsCallersSheet() {
+  const url = process.env.OUTBOUND_SHEET_URL;
+  const jeton = process.env.OUTBOUND_SHEET_TOKEN;
+  const noms = new Map();
+  if (!url || !jeton) return noms;
+  try {
+    const ctrl = new AbortController();
+    const minuteur = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(`${url}?token=${encodeURIComponent(jeton)}`, { redirect: "follow", signal: ctrl.signal });
+    clearTimeout(minuteur);
+    const d = JSON.parse(await r.text());
+    for (const c of d.callers || []) noms.set(slug(c.utm || c.caller), c.caller);
+  } catch {
+    // Sheet lent ou indisponible : repli sur l'utm_content.
+  }
+  return noms;
+}
+
 export default async function handler(req, res) {
   const token = process.env.AIRTABLE_TOKEN;
   if (!token) {
@@ -175,11 +203,12 @@ export default async function handler(req, res) {
   }
 
   try {
-    const [leads, calls, contrats, paiements] = await Promise.all([
+    const [leads, calls, contrats, paiements, nomsCallers] = await Promise.all([
       lireTable(token, TABLE_LEADS, CHAMPS_LEADS),
       lireTable(token, TABLE_CALL_BOOKED, CHAMPS_CALLS),
       lireTable(token, TABLE_CONTRATS, CHAMPS_CONTRATS),
       lireTable(token, TABLE_PAIEMENTS, CHAMPS_PAIEMENTS),
+      nomsCallersSheet(),
     ]);
 
     const setterDuContact = new Map();
@@ -209,7 +238,7 @@ export default async function handler(req, res) {
       const prenom = norm(c.utmContent);
 
       if (prenom && medium.includes("cold_call")) {
-        evenements.push({ equipe: "callers", personne: affiche(prenom), date, type: "show", gain: TARIF_CALL, valide: true });
+        evenements.push({ equipe: "callers", personne: nomsCallers.get(slug(prenom)) || affiche(prenom), date, type: "show", gain: TARIF_CALL, valide: true });
       } else if (prenom && (campagne.includes("operateur") || medium.includes("affiliation") || c.canal === "Opérateur")) {
         evenements.push({
           equipe: "operateurs",
