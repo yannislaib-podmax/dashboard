@@ -316,6 +316,7 @@ const EQUIPES = [
   { id: "operateurs", nom: "🎙️ Opérateurs", unite: "calls", verbe: "call" },
   { id: "closers", nom: "🎯 Closers", unite: "signatures", verbe: "signature" },
   { id: "setters", nom: "📞 Setters", unite: "calls présents", verbe: "call présent" },
+  { id: "prequalif", nom: "🟣 Préqualif", unite: "calls présents", verbe: "call présent" },
   { id: "callers", nom: "🔥 Cold callers", unite: "calls présents", verbe: "call présent" },
 ];
 const PERIODES = [
@@ -328,6 +329,7 @@ const ACCROCHES = {
   operateurs: ["Chaque lien partagé peut devenir <b>30 €</b>. Envoie-en plus.", "Le #1 du jour prend la couronne. <b>Qui la veut ?</b>", "Plus tu envoies de calls, plus tu montes. <b>Simple.</b>"],
   closers: ["Une signature sans paiement, c’est <b>de l’argent qui dort</b>. Relance, encaisse, débloque.", "Chaque follow-up oublié est <b>une vente qui s’éloigne</b>.", "Solde = validé. <b>Tout ce qui est violet attend toi.</b>"],
   setters: ["Un call présent = <b>30 €</b>. Remplis les agendas des closers.", "Les leads ne se bookent pas tout seuls. <b>Relance-les.</b>", "Le podium se joue sur la régularité. <b>Garde ta flamme.</b>"],
+  prequalif: ["Un call présent = <b>10 €</b>. Appelle chaque call booké en moins de 10 minutes.", "Un call confirmé, c’est <b>un prospect qui se présente</b>.", "Objectif du mois : <b>100 calls présents</b>. Ensuite, on revalorise."],
   callers: ["Plus de dials, plus de calls bookés, plus de <b>30 €</b>.", "Le #1 ne s’arrête pas. <b>Et toi ?</b>", "Un « non » te rapproche d’un « oui ». <b>Continue.</b>"],
 };
 const PACK_NOM = { scale: "Scale", test: "Test", essentiel: "Essentiel" };
@@ -335,7 +337,11 @@ const NIVEAUX = [
   [0, "Recrue", "🌱", "#8be0b0"], [150, "Bronze", "🥉", "#D08A5A"], [600, "Argent", "🥈", "#C9CFDA"],
   [1500, "Or", "🥇", "#F5C451"], [3000, "Platine", "💠", "#7fe0ff"], [6000, "Diamant", "💎", "#b69bff"], [12000, "Légende", "👑", "#ff7ad9"],
 ];
-const ICONE = { operateurs: "🎙️", closers: "🎯", setters: "📞", callers: "🔥" };
+const ICONE = { operateurs: "🎙️", closers: "🎯", setters: "📞", prequalif: "🟣", callers: "🔥" };
+// Setter prequalif : 10 € par call présent (30 € pour les autres équipes d'appels), pas de bonus pour l'instant.
+// Objectif mensuel : 100 calls présents, atteint = on revalorise la rémunération ou on ajoute un bonus.
+const OBJECTIF_PREQUALIF = 100;
+const tarifCall = () => (etat.equipe === "prequalif" ? 10 : 30);
 
 let etat = { equipe: location.hash.slice(1) || "operateurs", periode: "mois", evenements: [], encaissements: [], closersActifs: [], followups: [], aujourdhui: null, premiere: true };
 if (!EQUIPES.some((e) => e.id === etat.equipe)) etat.equipe = "operateurs";
@@ -388,7 +394,11 @@ function objectifDuMois(mois) {
 const EXCLUS_PARTS = ["thibault", "thibaut", "ramzi", "rayan", "ryan"];
 const prenomNorm = (s) => String(s || "").trim().split(/\s+/)[0].normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // Closers exclus : retirés du classement, du bonus et de la division des parts, et leur cash n'est pas compté dans l'objectif d'équipe.
-const exclu = (nom) => etat.equipe === "closers" && EXCLUS_PARTS.includes(prenomNorm(nom));
+// Setters et préqualif : seuls les setters actifs sont affichés (prénoms, sans accents ni casse). À modifier ici quand quelqu'un arrive.
+const ACTIFS_EQUIPE = { setters: ["yacine"], prequalif: ["simon"] };
+const exclu = (nom) =>
+  (etat.equipe === "closers" && EXCLUS_PARTS.includes(prenomNorm(nom))) ||
+  (ACTIFS_EQUIPE[etat.equipe] && !ACTIFS_EQUIPE[etat.equipe].includes(prenomNorm(nom)));
 // Closers actifs (call de vente honoré sur 30 jours) hors exclus ; 4 si l'API ne répond pas.
 const nbClosers = () => (etat.closersActifs.length ? Math.max(1, etat.closersActifs.filter((n) => !EXCLUS_PARTS.includes(prenomNorm(n))).length) : 4);
 function paliersClosers() {
@@ -399,9 +409,9 @@ function paliersClosers() {
   return [[Math.round(part), p1], [Math.round(part * 1.5), 2 * p1]];
 }
 const paliersEq = () => (etat.equipe === "closers" ? paliersClosers() : PALIERS[etat.equipe] || []);
-const bonusActif = () => etat.equipe !== "closers" || paliersClosers().length > 0;
+const bonusActif = () => etat.equipe === "prequalif" ? false : etat.equipe !== "closers" || paliersClosers().length > 0;
 // Effectif affiché même sans aucun résultat (à compléter à la main : un nom par personne, par équipe).
-const EFFECTIF = { operateurs: ["Beno", "Seidi", "Maxime", "Djamel", "Joachim", "Julien", "Baki"], closers: [], setters: [], callers: [] };
+const EFFECTIF = { operateurs: ["Beno", "Seidi", "Maxime", "Djamel", "Joachim", "Julien", "Baki"], closers: [], setters: ["Yacine"], prequalif: ["Simon"], callers: [] };
 function palierOp(nb) {
   const P = paliersEq();
   let acquis = 0, i = -1; P.forEach((p, k) => { if (nb >= p[0]) { acquis = p[1]; i = k; } });
@@ -471,7 +481,8 @@ function classement() {
   for (const p of par.values()) {
     const t = toutes.get(p.nom) || { total: 0, dates: [] }; p.flamme = flamme(t.dates);
     const closer = etat.equipe === "closers"; // closers : paliers du mois = ancienne échelle carrière, carrière x10
-    p.niveau = niveauDe(t.total, closer ? NIVEAUX_CARRIERE_CLOSER : NIVEAUX_CARRIERE_CALLS);
+    const echelleCalls = etat.equipe === "prequalif" ? NIVEAUX_CARRIERE_CALLS.map((n) => [n[0] / 3, n[1], n[2], n[3]]) : NIVEAUX_CARRIERE_CALLS; // 10 € par call : mêmes seuils en nombre de calls
+    p.niveau = niveauDe(t.total, closer ? NIVEAUX_CARRIERE_CLOSER : echelleCalls);
     p.followups = fu[p.nom] || 0; p.bloques = (bloque[p.nom] || []).length;
     if (bonusActif()) p.palier = palierOp(opMois[p.nom] || 0);
   }
@@ -529,8 +540,12 @@ function rendu(animer = true) {
 
   // KPIs
   const bonusTot = Object.values(bonusOpMois()).reduce((t, n) => t + palierOp(n).acquis, 0);
+  const preq = etat.equipe === "prequalif";
+  const nbMoisEquipe = Object.values(bonusOpMois()).reduce((t, n) => t + n, 0);
   const kp = closers && !bonusActif()
     ? [[totN, eq.unite, (n) => Math.round(n)], [totV, "Validé · soldé", eur], [totV + totA, "Projection", eur]]
+    : preq
+    ? [[totN, eq.unite, (n) => Math.round(n)], [totV, "Gains validés", eur], [nbMoisEquipe, `calls présents ce mois · objectif ${OBJECTIF_PREQUALIF}`, (n) => Math.round(n)]]
     : [[totN, eq.unite, (n) => Math.round(n)], [totV, "Gains validés", eur], [bonusTot, "Bonus acquis ce mois", eur]];
   document.getElementById("kpis").innerHTML = kp.map((k) => `<div class="carte kpi"><b data-v="${k[0]}">0</b><small>${k[1]}</small></div>`).join("");
   document.querySelectorAll("#kpis b").forEach((b, i) => compte(b, kp[i][0], kp[i][2]));
@@ -545,6 +560,13 @@ function rendu(animer = true) {
       <div class="rg-bonus"><div class="rg-t">🎁 Bonus du mois : objectif d’équipe ${eur(obj)} encaissés</div>
         <div class="rg-ps"><div class="rg-p"><small>Ta part : ${eur(P[0][0])}</small><b>🎁 ${P[0][1]} €</b></div><div class="rg-p"><small>Ta part + 50 % : ${eur(P[1][0])}</small><b>🎁 ${P[1][1]} €</b></div></div>
         <div class="rg-n">Ta part = objectif ÷ ${nbClosers()} closers actifs. Seul le cash <b>reçu pendant le mois</b> compte. Le bonus s’ajoute à tes commissions : un montant fixe en fin de mois, <b>le plus haut palier atteint</b> (non cumulé). Il dépend de ta part, pas des résultats des autres.</div></div></div></div>`;
+  } else if (preq) {
+    rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg">
+      <div class="rg-base"><b>10 €</b><span>par call présent</span></div>
+      <div class="rg-plus">+</div>
+      <div class="rg-bonus"><div class="rg-t">🎯 Objectif du mois : ${OBJECTIF_PREQUALIF} calls présents</div>
+        <div class="rg-ps"><div class="rg-p"><small>${OBJECTIF_PREQUALIF} calls présents</small><b>🎯 Revalorisation</b></div></div>
+        <div class="rg-n">Tu appelles chaque call booké dans les <b>10 minutes</b> et tu t’assignes sur le contact dans iClosed. Un call présent est payé <b>10 €</b>. Pas de bonus pour l’instant : à <b>${OBJECTIF_PREQUALIF} calls présents</b> dans le mois, on revalorise ta commission ou on ajoute un bonus. Compteur remis à zéro le 1er du mois.</div></div></div></div>`;
   } else if (!closers) {
     const op = etat.equipe === "operateurs", nom = op ? "call" : "call présent";
     rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg">
@@ -583,15 +605,19 @@ function rendu(animer = true) {
       let ecart = "";
       if (i > 0) {
         const diff = gt(rang[i - 1]) - gt(p);
-        ecart = closers ? `⬆️ À ${eur(diff + 1)} de passer ${esc(rang[i - 1].nom)}` : `⬆️ Plus que <b>${Math.floor(diff / 30) + 1} call${Math.floor(diff / 30) + 1 > 1 ? "s" : ""}</b> pour passer ${esc(rang[i - 1].nom)}`;
+        ecart = closers ? `⬆️ À ${eur(diff + 1)} de passer ${esc(rang[i - 1].nom)}` : `⬆️ Plus que <b>${Math.floor(diff / tarifCall()) + 1} call${Math.floor(diff / tarifCall()) + 1 > 1 ? "s" : ""}</b> pour passer ${esc(rang[i - 1].nom)}`;
       } else if (rang.length > 1) {
         const diff = gt(p) - gt(rang[1]);
         ecart = `👑 ${eur(diff)} d’avance sur ${esc(rang[1].nom)}. Ne lâche rien.`;
       }
       const extra = closers ? `${p.bloques ? ` · 🔒 ${p.bloques} à solder` : ""}${p.followups ? ` · 🔔 ${p.followups} follow-up${p.followups > 1 ? "s" : ""}` : ""}` : "";
       if (bonusActif()) return ligneOp(p, i, gt(p), ecart, gt(p) / max * 100, closers ? `${sub(p)}${extra}` : null, closers ? `${eur(p.valide)} validés · ${eur(p.attente)} à débloquer` : "");
+      const nbMois = preq ? (bonusOpMois()[p.nom] || 0) : 0;
+      if (preq) ecart = `🎯 <b>${nbMois}</b> / ${OBJECTIF_PREQUALIF} calls présents ce mois${nbMois >= OBJECTIF_PREQUALIF ? " · objectif atteint, on revalorise 👑" : ` · encore <b>${OBJECTIF_PREQUALIF - nbMois}</b> pour revaloriser ta com`}`;
       const barre = closers
         ? `<div class="piste"><i class="v" data-w="${p.valide / max * 100}"></i><i class="p" data-w="${p.attente / max * 100}"></i></div>`
+        : preq
+        ? `<div class="piste"><i class="v" data-w="${Math.min(100, nbMois / OBJECTIF_PREQUALIF * 100)}"></i></div>`
         : `<div class="piste"><i class="v" data-w="${p.valide / max * 100}"></i></div>`;
       const droite = closers ? `${eur(gt(p))}<small>${eur(p.valide)} validés · ${eur(p.attente)} à débloquer</small>` : eur(gt(p));
       return `<div class="carte ligne" data-n="${esc(p.nom)}" style="--i:${i}">
@@ -613,6 +639,8 @@ function rendu(animer = true) {
 
   document.getElementById("pied").innerHTML = closers
     ? "Commissions : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, <b>validées quand il est soldé en totalité</b>. Le bonus du mois est affiché séparément et s’ajoute aux commissions."
+    : etat.equipe === "prequalif"
+    ? "Préqualif : 10 € par call présent. Objectif 100 calls présents dans le mois pour revaloriser la rémunération."
     : "Le bonus du mois est affiché séparément et s’ajoute aux gains des calls.";
 
   const lignes = EQUIPES.find((e) => e.id === etat.equipe);

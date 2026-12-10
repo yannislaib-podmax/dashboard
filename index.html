@@ -64,6 +64,7 @@
       <div class="sous"><div class="sous-interieur">
         <a href="#sales-closing" data-vue="sales-closing">Closing</a>
         <a href="#sales-setting" data-vue="sales-setting">Setting</a>
+        <a href="#sales-prequalif" data-vue="sales-prequalif">Préqualif</a>
         <a href="/arene.html" target="_blank" rel="noopener">🏆 Arène</a>
       </div></div>
     </div>
@@ -513,10 +514,6 @@
       <p class="sous-titre rv">Le délai entre la capture du lead et son premier contact par le setter (heure de capture iClosed → passage à « Contacted »). Médiane et parts sous seuil, car quelques leads oubliés faussent une moyenne. Le délai entre le call booké et la confirmation par téléphone viendra avec l'action iClosed dédiée.</p>
       <div id="outbound-reactivite" class="cartes cols-4"></div>
 
-      <h3 class="sous-section">Préqualif</h3>
-      <p class="sous-titre rv">Le setter préqualif appelle chaque call booké dans les 10 minutes pour le confirmer. Délai = prise du call (booking iClosed) → son assignation sur le contact dans iClosed. Mesuré sur les calls bookés depuis la première préqualif enregistrée ; les calls annulés ne comptent pas comme « jamais appelés ». Non filtré par setter.</p>
-      <div id="outbound-prequalif" class="cartes cols-4"></div>
-
       <h3 class="sous-section">Process respecté</h3>
       <p class="sous-titre rv">Règle : un lead est appelé et passé en « Contacted » avant de recevoir une issue (Approved, Rejected, Follow-Up). Une issue sans date de contact a été donnée directement depuis « New Lead ». Mesuré à partir du 1er décembre 2026 uniquement (leads assignés depuis cette date).</p>
       <div id="outbound-process" class="cartes cols-4"></div>
@@ -554,6 +551,41 @@
       <div class="kpi-select" id="kpi-setting-cycle-courbe-metrique"></div>
       <div class="glass courbe-carte rv" id="kpi-setting-cycle-courbe"></div>
     </div>
+  </section>
+
+  <!-- ---------- Sales Team — Préqualif ---------- -->
+  <section class="vue" id="vue-sales-prequalif">
+    <div class="titre-vue">
+      <h1>Sales Team — Préqualif</h1>
+      <p class="sous-titre">Le setter préqualif appelle chaque call booké dans les 10 minutes pour le confirmer, puis s'assigne le contact dans iClosed (c'est cette assignation qui horodate la préqualif). Il ne ramène pas de leads : son but est de faire venir plus de prospects au call. Les cartes de travail, de réactivité et de show-up sont une cohorte par jour de prise du call (booking iClosed), mesurée depuis la première préqualif enregistrée ; les lignes SETTER- ne sont pas des bookings réels. Les ventes suivent la même règle que Closing et Setting : un contrat avec au moins 1 € encaissé, daté à la signature. Rémunération : 10 € par call présent, objectif 100 calls présents dans le mois pour revaloriser.</p>
+    </div>
+
+    <h3 class="sous-section">Travail du préqualif</h3>
+    <p class="sous-titre rv">Un call « jamais appelé » est un call non annulé qui n'a pas été préqualifié alors que plus de 10 minutes se sont écoulées depuis sa prise. Le % de traitement est la part des calls non annulés préqualifiés.</p>
+    <div id="prequalif-cartes" class="cartes cols-4"></div>
+
+    <h3 class="sous-section">Réactivité</h3>
+    <p class="sous-titre rv">Délai entre la prise du call (booking iClosed) et l'assignation du préqualif sur le contact. Médiane, car un call oublié un week-end fausse une moyenne.</p>
+    <div id="prequalif-reactivite" class="cartes cols-4"></div>
+
+    <h3 class="sous-section">Impact sur le show-up</h3>
+    <p class="sous-titre rv">Les calls préqualifiés comparés aux calls non préqualifiés sur la même période.</p>
+    <div id="prequalif-impact" class="cartes cols-4"></div>
+
+    <h3 class="sous-section">Cycle de vente des calls préqualifiés</h3>
+    <div id="prequalif-cycle" class="cartes cols-4"></div>
+
+    <h3 class="sous-section">Rémunération et objectif</h3>
+    <p class="sous-titre rv">10 € par call présent préqualifié, comptés sur le mois en cours (jour du call). À 100 calls présents dans le mois, la commission est revalorisée ou un bonus est ajouté. Estimation : un call repris par le setter optin avant sa prise est payé 30 € à ce dernier et pas au préqualif.</p>
+    <div id="prequalif-remu" class="cartes cols-4"></div>
+
+    <h3 class="sous-section">Évolution des KPI</h3>
+    <p class="sous-titre rv">L'évolution dans le temps de chaque KPI des cartes ci-dessus, un à la fois, par jour de prise du call. Une période sans dénominateur n'est pas tracée pour les taux.</p>
+    <div class="kpi-select" id="kpi-prequalif-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-prequalif-courbe"></div>
+
+    <h3 class="sous-section">Entonnoir</h3>
+    <div class="glass entonnoir rv" id="prequalif-entonnoir"></div>
   </section>
 
 
@@ -676,6 +708,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=264"></script>
+<script src="/assets/app.js?v=267"></script>
 </body>
 </html>

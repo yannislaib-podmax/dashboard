@@ -6,6 +6,8 @@
 // periode (semaine, mois, mois dernier, perso) se fait cote page.
 //
 // Regles de remuneration (decision Yannis du 2026-12-03) :
+//  - Setter prequalif (Simon) : 10 EUR par call PRESENT qu'il a prequalifie ; un seul payeur par call
+//    (30 EUR au setter optin si c'est lui qui a declenche le booking, sinon 10 EUR au prequalif).
 //  - Operateurs studio, setters, cold callers : 30 EUR par call PRESENT (statut
 //    "Honore"), valides des que le call est honore. Calls de type Closing ou
 //    Rattrapage uniquement (memes regles que api/sales-team.js).
@@ -32,6 +34,7 @@ const TABLE_CONTRATS = "tbl3SDo8VkXxXdzdA";
 const TABLE_PAIEMENTS = "tblUodmImuM0egrdk";
 
 const TARIF_CALL = 30;
+const TARIF_PREQUALIF = 10; // setter prequalif (Simon) : 10 EUR par call present, 30 EUR pour le setter optin / no-show
 const TARIF_PACK = { scale: 300, test: 225, essentiel: 130 };
 
 // Prenoms affiches avec accent / casse particuliere (cle = prenom normalise).
@@ -226,8 +229,13 @@ export default async function handler(req, res) {
       const assigneLe = c.contactId != null ? assignationDuContact.get(c.contactId) : NaN;
       const priseLe = c.prisLe ? Date.parse(c.prisLe) : NaN;
       const leadAvant = setterLead && Number.isFinite(assigneLe) && Number.isFinite(priseLe) && assigneLe < priseLe;
-      const setter = leadAvant ? setterLead : c.prequalifiePar ? String(c.prequalifiePar).trim() : setterLead;
-      if (setter) evenements.push({ equipe: "setters", personne: setter, date, type: "show", gain: TARIF_CALL, valide: true });
+      // Rémunération differente selon l'equipe : setter optin / no-show (Yacine) 30 EUR, setter prequalif (Simon) 10 EUR.
+      if (!leadAvant && c.prequalifiePar && String(c.prequalifiePar).trim()) {
+        evenements.push({ equipe: "prequalif", personne: String(c.prequalifiePar).trim(), date, type: "show", gain: TARIF_PREQUALIF, valide: true });
+      } else {
+        const setter = setterLead;
+        if (setter) evenements.push({ equipe: "setters", personne: setter, date, type: "show", gain: TARIF_CALL, valide: true });
+      }
     }
 
     // 2) Closers : contrats NOUVEAU / Prestation, packs Scale-Test-Essentiel, dates a la signature.
@@ -321,7 +329,7 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
     return res.status(200).json({
       genereLe: new Date().toISOString(),
-      tarifs: { call: TARIF_CALL, pack: TARIF_PACK },
+      tarifs: { call: TARIF_CALL, prequalif: TARIF_PREQUALIF, pack: TARIF_PACK },
       aujourdhui: jourParis(new Date().toISOString()),
       evenements,
       signaturesNonEncaissees,

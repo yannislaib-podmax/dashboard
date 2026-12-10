@@ -494,7 +494,9 @@ function vueConversion(lignes, precedentes, parNature = null) {
     rendezVous: modeTous ? repart(INDICATEURS.rendezVous) : `calls ${typeCall} pris dans la période${suffixe}`,
     rendezVousConclus: modeTous ? repart(INDICATEURS.rendezVousConclus) : "Honoré ou No-show (hors RDV encore à venir)",
     honores: modeTous ? repart(INDICATEURS.honores) : `calls ${typeCall} réellement tenus`,
-    ventes: modeTous ? repart(INDICATEURS.ventes) : valeurs[3] ? `sur ${nombre(valeurs[3])} honoré${valeurs[3] > 1 ? "s" : ""}` : "aucun call honoré",
+    ventes:
+      (modeTous ? repart(INDICATEURS.ventes) : valeurs[3] ? `sur ${nombre(valeurs[3])} honoré${valeurs[3] > 1 ? "s" : ""}` : "aucun call honoré") +
+      `<br>${sousChiffre("Signatures", nombre(somme(lignes, "signatures")))}`,
   };
   const ventesTotal = valeurs[4];
   const noteCA = [
@@ -3168,6 +3170,7 @@ function rendre() {
   vueSalesClosing();
   initSalesMode();
   vueOutbound();
+  vuePrequalif();
   vueColdCall();
 
   const active = document.querySelector(".vue.active");
@@ -3441,7 +3444,7 @@ function vueQuotidien(lignes) {
     carte("No-show", nombre(total(duJour, "noShow")), null) +
     carte("Annulés", nombre(total(duJour, "annules")), null) +
     carte("Taux de closing", pourcent(tauxClosingJour), total(duJour, "honores") ? "ventes sur honorés aujourd'hui" : "aucun appel honoré pour l'instant") +
-    carte("Ventes signées", nombre(total(duJour, "ventes")), null) +
+    carte("Ventes", nombre(total(duJour, "ventes")), "≥ 1 € encaissé<br>" + sousChiffre("Signatures", nombre(total(duJour, "signatures")))) +
     carte("CA encaissé", euros(total(duJour, "encaisse")), sousChiffre("Contracté", euros(total(duJour, "contracte"))));
 
   camembertQuotidien(duJour);
@@ -4151,6 +4154,7 @@ function vueTracking() {
   const totalContracte = somme(rdv, "montant");
   const totalPresent = somme(rdv, "present");
   const totalVentes = somme(rdv, "vente");
+  const totalSignatures = rdv.filter((r) => r.venteSeule && r.signature).length;
 
   // Comparaison à la période précédente, même principe que les autres onglets.
   const precedentes = trackLignesPrecedentes();
@@ -4166,7 +4170,7 @@ function vueTracking() {
     carteInfo("Leads", nombre(leads.length), trackBulleRepartition("Leads", valeurs, "leads", nombre), ecartLeads, null, REF.lead),
     carteInfo("Rendez-vous pris", nombre(nbRdvClosing(rdv)), trackBulleRepartition("Rendez-vous pris", valeurs, "rdv", nombre), ecartRdv, null, REF.prise),
     carteInfo("Rendez-vous honorés", nombre(totalPresent), trackBulleRepartition("Rendez-vous honorés", valeurs, "present", nombre), ecartPresent, null, REF.prise),
-    carteInfo("Ventes", nombre(totalVentes), trackBulleRepartition("Ventes", valeurs, "ventes", nombre), ecartVentes, null, REF.signature),
+    carteInfo("Ventes", nombre(totalVentes), trackBulleRepartition("Ventes", valeurs, "ventes", nombre), ecartVentes, sousChiffre("Signatures", nombre(totalSignatures)), REF.signature),
     carteInfo("CA encaissé", euros(totalCa), trackBulleRepartition("CA encaissé", valeurs, "ca", euros), ecartCa, sousChiffre("Contracté", euros(totalContracte)), REF.signature),
   ].join("");
   brancherInfobulles(cartesCible);
@@ -4805,6 +4809,8 @@ function salesStatsCallsClosing(calls) {
   const ventes = somme(calls, "vente");
   const ca = somme(calls, "montant");
   const encaisse = somme(calls, "encaisse");
+  // Signatures = contrat créé (ventes + signés non encaissés), lignes datées à la signature.
+  const signatures = calls.filter((c) => c.venteSeule && c.signature).length;
   const annules = calls.filter((c) => c.statut === "Annulé").length;
   // Qui a annule : motif iClosed ADMIN_CANCELLED = le closer, CONTACT_CANCELLED = le prospect.
   const annulesCloser = calls.filter(estAnnuleCloser).length;
@@ -4815,6 +4821,7 @@ function salesStatsCallsClosing(calls) {
     conclus,
     honores,
     ventes,
+    signatures,
     ca,
     encaisse,
     collecte: ratio(encaisse, ca),
@@ -5051,7 +5058,7 @@ function vueSalesClosing() {
     ),
     carte("RDV conclus", nombre(conclus), (modeTous ? repart("conclus") : "Honoré ou No-show (hors RDV encore à venir)") + ligneSetter("conclus"), sPrec ? ecartDe(conclus, sPrec.conclus, "salesConclus") : null, REF.rdv),
     carte("RDV honorés", nombre(honores), (modeTous ? repart("honores") : `calls ${typeCall} réellement tenus`) + ligneSetter("honores"), sPrec ? ecartDe(honores, sPrec.honores, "salesHonores") : null, REF.rdv),
-    carte("Ventes", nombre(ventes), (modeTous ? repart("ventes") : honores ? `sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}` : "aucun call honoré") + ligneSetter("ventes"), sPrec ? ecartDe(ventes, sPrec.ventes, "salesVentes") : null, REF.signature),
+    carte("Ventes", nombre(ventes), (modeTous ? repart("ventes") : honores ? `sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}` : "aucun call honoré") + ligneSetter("ventes") + `<br>${sousChiffre("Signatures", nombre(s.signatures))}`, sPrec ? ecartDe(ventes, sPrec.ventes, "salesVentes") : null, REF.signature),
     carte(
       "CA encaissé",
       euros(s.encaisse),
@@ -5579,6 +5586,7 @@ function vueOutbound() {
       conclus: liste.filter((c) => c.conclu).length,
       honores: liste.filter((c) => c.present).length,
       ventes: liste.filter((c) => c.vente).length,
+      signatures: liste.filter((c) => c.venteSeule && c.signature).length,
       ca: somme(liste, "montant"),
       encaisse: somme(liste, "encaisse"),
     };
@@ -5601,7 +5609,7 @@ function vueOutbound() {
     carte("Calls bookés via setter", nombre(cj.closing), `sur ${nombre(cj.leadsCall)} leads · RDV dans la période`, evj("closing")),
     carte("Appels conclus", nombre(cj.conclus), "Honoré ou No-show (hors RDV encore à venir)", evj("conclus")),
     carte("Closing honorés", nombre(cj.honores), "calls via setter honorés sur la période", evj("honores")),
-    carte("Ventes", nombre(cj.ventes), "contrats signés sur ces calls", evj("ventes")),
+    carte("Ventes", nombre(cj.ventes), ["≥ 1 € encaissé sur ces calls", sousChiffre("Signatures", nombre(cj.signatures))].join("<br>"), evj("ventes")),
     carte("CA encaissé", euros(cj.encaisse), [sousChiffre("Contracté", euros(cj.ca)), "encaissé sur les contrats de ces calls"].join("<br>"), evj("encaisse")),
   ].join("");
   // Taux du Setting : cohorte des leads assignes sur la periode. La transfo ne compte que les leads
@@ -5687,40 +5695,6 @@ function vueOutbound() {
       carte("Contactés en moins de 24 h", rea.n ? pourcent(rea.p24h) : "—", rea.n ? `part des ${nombre(rea.n)} leads mesurés contactés dans les 24 h` : "—", null),
       carte("Pas encore contactés", nombre(nonContactes.length), nonContactes.length ? `dont ${nombre(nonContactes24h)} capturés il y a plus de 24 h` : "tous les leads assignés sont contactés", null),
     ].join("");
-
-  // Prequalif : un setter (Simon) appelle chaque call booke dans les 10 min pour le confirmer. Sa prequalif est horodatee par son
-  // assignation iClosed (Make 7687396 -> « Date prequalif » sur la ligne CALL BOOKED). Perimetre : vrais bookings (hors lignes SETTER-)
-  // pris sur la periode et depuis la 1re prequalif enregistree (avant, personne ne prequalifiait : « jamais appelé » serait faux).
-  const ciblePreq = document.getElementById(`${prefixeId}-prequalif`);
-  if (ciblePreq) {
-    const reels = SALES_CALLS.filter((c) => c.bookingReel && c.prisLeIso && c.contactId != null && ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel));
-    const debutPreq = reels.filter((c) => c.datePrequalif).map((c) => c.jourPris).sort()[0] || null;
-    const periodePreq = reels.filter((c) => debutPreq && c.jourPris >= debutPreq && dansPeriode({ jour: c.jourPris }));
-    const prequalifies = periodePreq.filter((c) => c.datePrequalif);
-    const delaisPreq = prequalifies
-      .map((c) => (Date.parse(c.datePrequalif) - Date.parse(c.prisLeIso)) / 60000)
-      .filter((x) => isFinite(x))
-      .map((x) => Math.max(0, x));
-    const sous10 = delaisPreq.filter((x) => x <= 10).length;
-    const nonPreq = periodePreq.filter((c) => !c.datePrequalif);
-    // « Jamais appelé » : call non annule, non prequalifie ; on laisse 10 min de marge aux calls pris a l'instant.
-    const jamaisAppeles = nonPreq.filter((c) => c.statut !== "Annulé" && Date.now() - Date.parse(c.prisLeIso) > 600000);
-    const tauxShow = (liste) => {
-      const conclus = liste.filter((c) => c.conclu).length;
-      return conclus ? liste.filter((c) => c.present).length / conclus : null;
-    };
-    const tauxAnnul = (liste) => (liste.length ? liste.filter((c) => c.statut === "Annulé").length / liste.length : null);
-    const parSetterPreq = new Map();
-    prequalifies.forEach((c) => parSetterPreq.set(c.prequalifiePar, (parSetterPreq.get(c.prequalifiePar) || 0) + 1));
-    ciblePreq.innerHTML = debutPreq
-      ? [
-          carte("Délai médian de préqualif", dureeCourte(mediane(delaisPreq)), delaisPreq.length ? `${nombre(delaisPreq.length)} calls préqualifiés depuis le ${jourCourt(debutPreq)} (${[...parSetterPreq.entries()].map(([n, v]) => `${n} : ${v}`).join(", ")})` : "aucun call préqualifié sur la période", null),
-          carte("Préqualifiés en moins de 10 min", delaisPreq.length ? pourcent(sous10 / delaisPreq.length) : "—", delaisPreq.length ? `${nombre(sous10)} sur ${nombre(delaisPreq.length)} appelés dans les 10 min qui suivent la prise du call` : "—", null),
-          carte("Calls jamais appelés", nombre(jamaisAppeles.length), periodePreq.length ? `sur ${nombre(periodePreq.length)} calls bookés depuis la 1re préqualif (${pourcent(ratio(jamaisAppeles.length, periodePreq.length))}), hors annulés` : "—", null),
-          carte("Show-up préqualifiés vs non", tauxShow(prequalifies) === null ? "—" : pourcent(tauxShow(prequalifies)), `non préqualifiés : ${tauxShow(nonPreq) === null ? "—" : pourcent(tauxShow(nonPreq))} · annulation ${tauxAnnul(prequalifies) === null ? "—" : pourcent(tauxAnnul(prequalifies))} contre ${tauxAnnul(nonPreq) === null ? "—" : pourcent(tauxAnnul(nonPreq))}`, null),
-        ].join("")
-      : carte("Préqualif", "—", "aucune préqualif enregistrée pour l'instant (le setter préqualif s'assigne le contact dans iClosed)", null);
-  }
 
   // Process respecte : part des leads avec une issue qui sont passes par « Contacted » avant (regle : appeler d'abord, issue ensuite).
   // Mesure uniquement a partir de decembre 2026 (date de mise en place de la regle) : avant, « Date contacte » n'est pas fiable.
@@ -5953,6 +5927,231 @@ function vueOutbound() {
     cibleVue.querySelectorAll(".rv").forEach((e) => e.classList.remove("on"));
     requestAnimationFrame(() => apparitions(cibleVue));
   }
+}
+
+
+/* ------------------------------------------------------------------ */
+/*  Sales Team — Préqualif                                             */
+/* ------------------------------------------------------------------ */
+
+// Setter préqualif (Simon) : appelle chaque call booké dans les 10 min pour le confirmer. Sa préqualif est horodatée par son
+// assignation iClosed (Make 7687396 -> « Date préqualif » sur la ligne CALL BOOKED). Tout est une cohorte par jour de PRISE du call,
+// sur les vrais bookings (hors lignes SETTER-), depuis la 1re préqualif enregistrée (avant, personne ne préqualifiait : « jamais appelé » serait faux).
+const PREQUALIF_TARIF = 10; // € par call présent
+const PREQUALIF_OBJECTIF = 100; // calls présents dans le mois : on revalorise la commission ou on ajoute un bonus
+const PREQUALIF_DELAI_MIN = 10;
+
+function vuePrequalif() {
+  if (!document.getElementById("prequalif-cartes")) return;
+
+  const mediane = (a) => {
+    if (!a.length) return null;
+    const t = [...a].sort((x, y) => x - y);
+    const m = Math.floor(t.length / 2);
+    return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2;
+  };
+  const duree = (min) => {
+    if (min === null || min === undefined) return "—";
+    const r = Math.round(min);
+    if (r < 1) return "< 1 min";
+    if (r < 60) return `${r} min`;
+    if (r < 1440) return `${Math.floor(r / 60)} h ${String(r % 60).padStart(2, "0")}`;
+    return `${Math.floor(r / 1440)} j ${Math.round((r % 1440) / 60)} h`;
+  };
+
+  const reels = SALES_CALLS.filter(
+    (c) => c.bookingReel && c.prisLeIso && c.contactId != null && ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel) && parFiltresBarre(c)
+  );
+  const debut = reels.filter((c) => c.datePrequalif).map((c) => c.jourPris).sort()[0] || null;
+  const base = reels.filter((c) => debut && c.jourPris >= debut);
+  const periode = base.filter((c) => dansPeriode({ jour: c.jourPris }));
+  const plagePrec = plagePrecedente();
+  const precedente = plagePrec ? base.filter((c) => c.jourPris && c.jourPris >= plagePrec[0] && c.jourPris <= plagePrec[1]) : null;
+
+  // VENTES : meme regle que les pages Closing et Setting. Une vente = un contrat avec au moins 1 € encaisse, datee a la signature
+  // (lignes « venteSeule » de SALES_CLOSING_ROWS). Ici : les ventes des contacts qui ont ete préqualifiés, toutes dates de prise confondues.
+  const contactsPreq = new Set(base.filter((c) => c.datePrequalif).map((c) => c.contactId));
+  const ventesDe = (test) => {
+    const l = SALES_CLOSING_ROWS.filter((r) => r.venteSeule && r.contactId != null && contactsPreq.has(r.contactId) && test(r.jour));
+    return { n: somme(l, "vente"), signatures: l.filter((r) => r.signature).length, ca: somme(l, "montant"), encaisse: somme(l, "encaisse") };
+  };
+  const vPeriode = ventesDe((j) => dansPeriode({ jour: j }));
+  const vPrec = plagePrec ? ventesDe((j) => j && j >= plagePrec[0] && j <= plagePrec[1]) : null;
+
+  const maintenant = Date.now();
+  const agreger = (liste) => {
+    const annules = liste.filter((c) => c.statut === "Annulé");
+    const actifs = liste.filter((c) => c.statut !== "Annulé");
+    const preq = liste.filter((c) => c.datePrequalif);
+    const preqActifs = actifs.filter((c) => c.datePrequalif);
+    // Un call pris il y a moins de 10 min n'est pas encore « en retard » : on ne le compte pas parmi les calls à traiter.
+    const mesurables = actifs.filter((c) => c.datePrequalif || maintenant - Date.parse(c.prisLeIso) > PREQUALIF_DELAI_MIN * 60000);
+    const jamais = mesurables.filter((c) => !c.datePrequalif);
+    const delais = preq.map((c) => (Date.parse(c.datePrequalif) - Date.parse(c.prisLeIso)) / 60000).filter((x) => isFinite(x)).map((x) => Math.max(0, x));
+    const sous10 = delais.filter((x) => x <= PREQUALIF_DELAI_MIN).length;
+    const nonPreq = liste.filter((c) => !c.datePrequalif);
+    const stats = (l) => {
+      const conclus = somme(l, "conclu");
+      const presents = somme(l, "present");
+      return { n: l.length, annules: l.filter((c) => c.statut === "Annulé").length, conclus, presents };
+    };
+    return {
+      bookes: liste.length,
+      annules: annules.length,
+      preq: preq.length,
+      delais,
+      sous10,
+      mesurables: mesurables.length,
+      traites: mesurables.filter((c) => c.datePrequalif).length,
+      jamais: jamais.length,
+      presents: somme(preq, "present"),
+      conclus: somme(preq, "conclu"),
+      sp: stats(preq),
+      sn: stats(nonPreq),
+    };
+  };
+  const a = agreger(periode);
+  const aPrec = precedente ? agreger(precedente) : null;
+  const ep = (x, y, baisseBonne) => (x !== null && y !== null ? ecartPoints(x, y, baisseBonne) : null);
+  const tTrait = (g) => ratio(g.traites, g.mesurables);
+  const tShowDe = (st) => ratio(st.presents, st.conclus);
+  const tAnnulDe = (st) => ratio(st.annules, st.n);
+  const pctSous10 = (g) => ratio(g.sous10, g.delais.length);
+
+  const cibleCartes = document.getElementById("prequalif-cartes");
+  const cibleRea = document.getElementById("prequalif-reactivite");
+  const cibleImpact = document.getElementById("prequalif-impact");
+  const cibleCycle = document.getElementById("prequalif-cycle");
+  const vide = "aucune préqualif enregistrée pour l'instant (le setter préqualif s'assigne le contact dans iClosed)";
+
+  if (!debut) {
+    cibleCartes.innerHTML = carte("Préqualif", "—", vide, null);
+    [cibleRea, cibleImpact, cibleCycle, document.getElementById("prequalif-remu")].forEach((e) => e && (e.innerHTML = ""));
+    return;
+  }
+
+  cibleCartes.innerHTML = [
+    carte("Calls bookés", nombre(a.bookes), `calls pris sur la période depuis le ${jourCourt(debut)}, dont ${nombre(a.annules)} annulés`, aPrec && aPrec.bookes ? { classe: "stable", texte: `${nombre(aPrec.bookes)} sur la période précédente` } : null),
+    carte("Calls préqualifiés", nombre(a.preq), a.bookes ? `${pourcent(ratio(a.preq, a.bookes))} des calls bookés` : "—", null),
+    carte("% de traitement", a.mesurables ? pourcent(tTrait(a)) : "—", a.mesurables ? `${nombre(a.traites)} préqualifiés sur ${nombre(a.mesurables)} calls non annulés à traiter` : "aucun call à traiter sur la période", aPrec && aPrec.mesurables ? ep(tTrait(a), tTrait(aPrec)) : null),
+    carte("Calls jamais appelés", nombre(a.jamais), a.mesurables ? `${pourcent(ratio(a.jamais, a.mesurables))} des calls à traiter (non annulés, plus de ${PREQUALIF_DELAI_MIN} min après la prise)` : "—", aPrec && aPrec.mesurables ? ep(ratio(a.jamais, a.mesurables), ratio(aPrec.jamais, aPrec.mesurables), true) : null),
+  ].join("");
+
+  cibleRea.innerHTML = [
+    carte("Délai médian de préqualif", duree(mediane(a.delais)), a.delais.length ? `${nombre(a.delais.length)} calls préqualifiés (prise du call → assignation iClosed)` : "aucun call préqualifié sur la période", null),
+    carte(`Préqualifiés en moins de ${PREQUALIF_DELAI_MIN} min`, a.delais.length ? pourcent(pctSous10(a)) : "—", a.delais.length ? `${nombre(a.sous10)} sur ${nombre(a.delais.length)} appelés dans les ${PREQUALIF_DELAI_MIN} min qui suivent la prise` : "—", aPrec && aPrec.delais.length ? ep(pctSous10(a), pctSous10(aPrec)) : null),
+    carte("Délai le plus long", a.delais.length ? duree(Math.max(...a.delais)) : "—", a.delais.length ? "le call préqualifié le plus tardivement sur la période" : "—", null),
+    carte("Préqualifiés après 1 h", nombre(a.delais.filter((x) => x > 60).length), a.delais.length ? `sur ${nombre(a.delais.length)} préqualifiés` : "—", null),
+  ].join("");
+
+  const ligneImpact = (nom, st) => `${nom} : ${st.conclus ? pourcent(tShowDe(st)) : "—"}`;
+  cibleImpact.innerHTML = [
+    carte("Show-up des préqualifiés", a.sp.conclus ? pourcent(tShowDe(a.sp)) : "—", a.sp.conclus ? `${nombre(a.sp.presents)} présents sur ${nombre(a.sp.conclus)} calls conclus` : "aucun call conclu parmi les préqualifiés", aPrec && aPrec.sp.conclus ? ep(tShowDe(a.sp), tShowDe(aPrec.sp)) : null),
+    carte("Show-up des non préqualifiés", a.sn.conclus ? pourcent(tShowDe(a.sn)) : "—", a.sn.conclus ? `${nombre(a.sn.presents)} présents sur ${nombre(a.sn.conclus)} calls conclus` : "aucun call conclu parmi les non préqualifiés", null),
+    carte("Annulation des préqualifiés", a.sp.n ? pourcent(tAnnulDe(a.sp)) : "—", a.sp.n ? `${nombre(a.sp.annules)} annulés sur ${nombre(a.sp.n)} calls` : "—", aPrec && aPrec.sp.n ? ep(tAnnulDe(a.sp), tAnnulDe(aPrec.sp), true) : null),
+    carte("Annulation des non préqualifiés", a.sn.n ? pourcent(tAnnulDe(a.sn)) : "—", a.sn.n ? `${nombre(a.sn.annules)} annulés sur ${nombre(a.sn.n)} calls` : "—", null),
+  ].join("");
+
+  cibleCycle.innerHTML = [
+    carte("Calls présents préqualifiés", nombre(a.presents), a.conclus ? `${pourcent(ratio(a.presents, a.conclus))} de show-up sur ${nombre(a.conclus)} conclus` : "—", aPrec ? { classe: "stable", texte: `${nombre(aPrec.presents)} sur la période précédente` } : null),
+    carte("Ventes", nombre(vPeriode.n), (a.presents ? `${pourcent(ratio(vPeriode.n, a.presents))} de closing sur les présents préqualifiés · contrat avec au moins 1 € encaissé, daté à la signature` : "contrat avec au moins 1 € encaissé, daté à la signature") + `<br>${sousChiffre("Signatures", nombre(vPeriode.signatures))}`, vPrec && aPrec && aPrec.presents && a.presents ? ep(ratio(vPeriode.n, a.presents), ratio(vPrec.n, aPrec.presents)) : null),
+    carte("CA contracté", euros(vPeriode.ca), vPeriode.n ? `${euros(vPeriode.ca / vPeriode.n)} par vente` : "—", null),
+    carte("CA encaissé", euros(vPeriode.encaisse), vPeriode.ca ? `${pourcent(ratio(vPeriode.encaisse, vPeriode.ca))} du CA contracté` : "—", null),
+  ].join("");
+
+  // Rémunération : mois en cours, par jour du call. Estimation (voir la note de la page).
+  const cibleRemu = document.getElementById("prequalif-remu");
+  if (cibleRemu) {
+    const mois = new Date().toISOString().slice(0, 7);
+    const duMois = SALES_CALLS.filter((c) => c.prequalifiePar && c.jour && c.jour.slice(0, 7) === mois && c.present && ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel));
+    const nbMois = somme(duMois, "present");
+    const reste = Math.max(0, PREQUALIF_OBJECTIF - nbMois);
+    cibleRemu.innerHTML = [
+      carte("Calls présents ce mois", `${nombre(nbMois)} / ${PREQUALIF_OBJECTIF}`, reste ? `encore ${nombre(reste)} calls présents pour revaloriser la commission` : "objectif atteint : on revalorise ou on ajoute un bonus", null),
+      carte("Gain du mois", euros(nbMois * PREQUALIF_TARIF), `${euros(PREQUALIF_TARIF)} par call présent, sans bonus pour l'instant`, null),
+      carte("Progression vers l'objectif", pourcent(Math.min(1, nbMois / PREQUALIF_OBJECTIF)), `${nombre(nbMois)} calls présents sur ${PREQUALIF_OBJECTIF}`, null),
+      carte("Rythme nécessaire", reste ? `${nombre(Math.ceil(reste / Math.max(1, joursOuvresRestantsMois())))} / jour ouvré` : "—", reste ? `pour atteindre ${PREQUALIF_OBJECTIF} d'ici la fin du mois (${nombre(joursOuvresRestantsMois())} jours ouvrés restants)` : "objectif atteint", null),
+    ].join("");
+  }
+
+  // Courbe des KPI, par jour de prise du call.
+  const metriquesCourbe = {
+    bookes: { libelleCourt: "Calls bookés", format: nombre },
+    preq: { libelleCourt: "Calls préqualifiés", format: nombre },
+    tTrait: { libelleCourt: "% de traitement", format: pourcent, decimal: true },
+    jamais: { libelleCourt: "Calls jamais appelés", format: nombre },
+    delaiMedian: { libelleCourt: "Délai médian de préqualif", format: duree, decimal: true },
+    pct10: { libelleCourt: `Préqualifiés en moins de ${PREQUALIF_DELAI_MIN} min`, format: pourcent, decimal: true },
+    tShowPreq: { libelleCourt: "Show-up des préqualifiés", format: pourcent, decimal: true },
+    tAnnulPreq: { libelleCourt: "Annulation des préqualifiés", format: pourcent, decimal: true },
+    presents: { libelleCourt: "Calls présents préqualifiés", format: nombre },
+    ventes: { libelleCourt: "Ventes", format: nombre },
+    tVente: { libelleCourt: "Taux de closing (préqualifiés)", format: pourcent, decimal: true },
+    encaisse: { libelleCourt: "CA encaissé", format: euros },
+  };
+  courbeKpiPage("kpi-prequalif", {
+    defaut: "tTrait",
+    groupes: [
+      ["Travail", ["bookes", "preq", "tTrait", "jamais"]],
+      ["Réactivité", ["delaiMedian", "pct10"]],
+      ["Impact", ["tShowPreq", "tAnnulPreq"]],
+      ["Cycle de vente", ["presents", "ventes", "tVente", "encaisse"]],
+    ],
+    metriques: metriquesCourbe,
+    jours: periode.map((c) => c.jourPris),
+    calcul: (cle, b) => {
+      const g = agreger(periode.filter((c) => dansBloc(c.jourPris, b)));
+      const v = ventesDe((j) => dansBloc(j, b)); // ventes datées à la signature, comme la page Closing
+      switch (cle) {
+        case "bookes": return g.bookes;
+        case "preq": return g.preq;
+        case "tTrait": return g.mesurables ? ratio(g.traites, g.mesurables) : null;
+        case "jamais": return g.jamais;
+        case "delaiMedian": return g.delais.length ? mediane(g.delais) : null;
+        case "pct10": return g.delais.length ? ratio(g.sous10, g.delais.length) : null;
+        case "tShowPreq": return g.sp.conclus ? ratio(g.sp.presents, g.sp.conclus) : null;
+        case "tAnnulPreq": return g.sp.n ? ratio(g.sp.annules, g.sp.n) : null;
+        case "presents": return g.presents;
+        case "ventes": return v.n;
+        case "tVente": return g.presents ? ratio(v.n, g.presents) : null;
+        case "encaisse": return v.encaisse;
+        default: return null;
+      }
+    },
+  });
+
+  entonnoir(
+    "prequalif-entonnoir",
+    [
+      { nom: "Calls bookés", cle: "bookes" },
+      { nom: "Préqualifiés", cle: "preq" },
+      { nom: "Présents", cle: "presents" },
+      { nom: "Ventes", cle: "ventes" },
+    ],
+    [a.bookes, a.preq, a.presents, vPeriode.n],
+    null,
+    [null, a.bookes, a.preq, a.presents],
+    null
+  );
+
+  const cibleVue = document.getElementById("vue-sales-prequalif");
+  if (cibleVue) {
+    brancherInfobulles(cibleVue);
+    cibleVue.querySelectorAll(".rv").forEach((e) => e.classList.remove("on"));
+    requestAnimationFrame(() => apparitions(cibleVue));
+  }
+}
+
+// Jours ouvrés (lundi-vendredi) restants dans le mois, aujourd'hui compris.
+function joursOuvresRestantsMois() {
+  const j = new Date();
+  const fin = new Date(j.getFullYear(), j.getMonth() + 1, 0).getDate();
+  let n = 0;
+  for (let d = j.getDate(); d <= fin; d++) {
+    const w = new Date(j.getFullYear(), j.getMonth(), d).getDay();
+    if (w !== 0 && w !== 6) n++;
+  }
+  return n;
 }
 
 // Toggle de l'onglet Closing : "closing" (R1 / tous les rangs) ou "rattrapage"
@@ -6193,7 +6392,9 @@ async function charger() {
         // lignes de call et on ajoute les lignes « venteSeule » renvoyées par l'API (même type, rang, canal).
         const rdvBrut = (donneesTracking.rdv || [])
           .map((r) => ({ ...r, vente: 0, montant: 0, encaisse: 0, cycleLead: null }))
-          .concat(donneesTracking.ventes || []);
+          .concat(donneesTracking.ventes || [])
+          // Signés non encaissés (vente=0, CA=0) : comptés uniquement dans « Signatures ».
+          .concat((donneesTracking.signaturesNonEncaissees || []).map((r) => ({ ...r, venteSeule: true, vente: 0, montant: 0, encaisse: 0 })));
         TRACK_CLOSING_TOUS = rdvBrut.filter((r) => r.typeAppel !== "Rattrapage");
         TRACK_RATT = rdvBrut.filter((r) => r.typeAppel === "Rattrapage");
         appliquerDonneesTrack();
@@ -6212,7 +6413,12 @@ async function charger() {
         SALES_LEADS = (donneesSales.leads || []).map(avecSource);
         SALES_FOLLOWUPS = (donneesSales.followUps || []).map(avecSource);
         SALES_CALLS = (donneesSales.calls || []).map(avecSource);
-        SALES_CLOSING_ROWS = construireLignesClosing(SALES_CALLS, (donneesSales.ventes || []).map(avecSource));
+        // Ventes (>= 1 € encaissé) + signatures non encaissées : mêmes lignes « venteSeule » datées à la signature.
+        // Les secondes ont vente=0, montant=0, encaisse=0 : elles ne changent ni les ventes ni le CA, seulement `signatures`.
+        SALES_CLOSING_ROWS = construireLignesClosing(
+          SALES_CALLS,
+          (donneesSales.ventes || []).concat(donneesSales.signaturesNonEncaissees || []).map(avecSource)
+        );
         SALES_SOLDES = donneesSales.soldes || {};
         vueSalesClosing();
         initSalesMode();
@@ -6540,6 +6746,7 @@ function vueColdCall() {
   // à venir (ou annulés) n'y figurent pas, donc le taux de présence ne les compte pas.
   const conclus = rdvOut.reduce((s, r) => s + (r.conclu || 0), 0);
   const ventes = rdvOut.reduce((s, r) => s + (r.vente || 0), 0);
+  const signaturesCC = rdvOut.filter((r) => r.venteSeule && r.signature).length;
   const ca = rdvOut.reduce((s, r) => s + (r.encaisse || 0), 0);
   const caContracte = rdvOut.reduce((s, r) => s + (r.montant || 0), 0);
 
@@ -6548,7 +6755,7 @@ function vueColdCall() {
     carte("Calls bookés réels", nombre(bookes), t.callBook && COLDCALL_RANG === "r1" ? `${nombre(bookes)} réservés sur ${nombre(t.callBook)} déclarés dans le Sheet${optinsSansCreneau ? ` (${nombre(optinsSansCreneau)} opt-ins sans créneau)` : ""}` : `réservations iClosed (CALL BOOKED)${suffixeDeRang(COLDCALL_RANG)}`, null),
     carte("Calls conclus", nombre(conclus), "Honoré ou No-show (hors RDV à venir ou annulés)", null),
     carte("Calls honorés", nombre(honores), "le prospect s'est présenté", null),
-    carte("Ventes", nombre(ventes), "calls rattachés à un contrat", null),
+    carte("Ventes", nombre(ventes), ["≥ 1 € encaissé", sousChiffre("Signatures", nombre(signaturesCC))].join("<br>"), null),
     carte("CA encaissé", euros(ca), [sousChiffre("Contracté", euros(caContracte)), "encaissé sur les contrats signés"].join("<br>"), null),
   ].join("");
 
