@@ -4273,6 +4273,9 @@ let SALES_CALLS = [];
 // datees a la signature du contrat (decision 2026-11-24). Ventes, CA contracte et CA encaisse suivent la signature ;
 // les RDV restent au jour du call. Les autres vues (Setting...) continuent de lire SALES_CALLS.
 let SALES_CLOSING_ROWS = [];
+// Traitement du setter : opt-ins et no-shows/annulés à traiter (API sales-team), avec leur état « traité ».
+let SALES_OPTINS = [];
+let SALES_NOSHOWS = [];
 const nbRdvClosing = (l) => l.filter((c) => !c.venteSeule).length;
 function construireLignesClosing(calls, ventes) {
   const activite = calls.map((c) => ({ ...c, venteCall: c.vente, vente: 0, montant: 0, encaisse: 0, cycleRdv: null, cycleLead: null }));
@@ -5597,6 +5600,48 @@ function vueOutbound() {
   const ev = (cle) => (gPrec ? ecartDe(g[cle], gPrec[cle], "salesOutbound" + cle) : null);
   const ep = (actuel, precedent) => (gPrec && actuel !== null && precedent !== null ? ecartPoints(actuel, precedent) : null);
 
+  // TRAITEMENT : opt-ins et no-shows / annulés à traiter sur la période vs vraiment traités (assigné + contacté).
+  const traitement = (rows, dansLaPlage) => {
+    const parContact = new Map();
+    rows.forEach((r, i) => {
+      if (!r.jour || !parFiltresBarre(r) || !dansLaPlage(r.jour)) return;
+      const cle = r.contactId != null ? "c" + r.contactId : "l" + i;
+      const traite = !!r.traite && (OUTBOUND_SETTER === "tout" || r.setter === OUTBOUND_SETTER);
+      parContact.set(cle, parContact.get(cle) || traite);
+    });
+    const aTraiter = parContact.size;
+    const traites = [...parContact.values()].filter(Boolean).length;
+    return { aTraiter, traites, taux: ratio(traites, aTraiter) };
+  };
+  const enPlage = (j) => dansPeriode({ jour: j });
+  const enPlagePrec = (j) => !!(plagePrec && j >= plagePrec[0] && j <= plagePrec[1]);
+  const noShowsSeuls = SALES_NOSHOWS.filter((r) => r.type !== "annule");
+  const annulesSeuls = SALES_NOSHOWS.filter((r) => r.type === "annule");
+  const tOpt = traitement(SALES_OPTINS, enPlage);
+  const tNs = traitement(SALES_NOSHOWS, enPlage);
+  const tTot = { aTraiter: tOpt.aTraiter + tNs.aTraiter, traites: tOpt.traites + tNs.traites };
+  tTot.taux = ratio(tTot.traites, tTot.aTraiter);
+  const tOptPrec = plagePrec ? traitement(SALES_OPTINS, enPlagePrec) : null;
+  const tNsPrec = plagePrec ? traitement(SALES_NOSHOWS, enPlagePrec) : null;
+  const tTotPrec = tOptPrec ? { aTraiter: tOptPrec.aTraiter + tNsPrec.aTraiter, traites: tOptPrec.traites + tNsPrec.traites } : null;
+  if (tTotPrec) tTotPrec.taux = ratio(tTotPrec.traites, tTotPrec.aTraiter);
+  const nbNs = traitement(noShowsSeuls, enPlage).aTraiter;
+  const nbAn = traitement(annulesSeuls, enPlage).aTraiter;
+  const cibleTrait = document.getElementById("outbound-traitement");
+  if (cibleTrait) {
+    cibleTrait.innerHTML = [
+      carte("Opt-ins à traiter", nombre(tOpt.aTraiter), "leads captés sans call booké (ou pris en charge par un setter)", tOptPrec ? ecartDe(tOpt.aTraiter, tOptPrec.aTraiter, "traitOptA") : null),
+      carte("Opt-ins traités", nombre(tOpt.traites), "assignés à un setter et contactés", tOptPrec ? ecartDe(tOpt.traites, tOptPrec.traites, "traitOptT") : null),
+      carte("% de traitement des opt-ins", pourcent(tOpt.taux), tOpt.aTraiter ? `${nombre(tOpt.traites)} traités sur ${nombre(tOpt.aTraiter)}` : "aucun opt-in sur la période", ep(tOpt.taux, tOptPrec && tOptPrec.taux)),
+      carte("No-shows / annulés à traiter", nombre(tNs.aTraiter), `${nombre(nbNs)} no-show${nbNs > 1 ? "s" : ""} · ${nombre(nbAn)} annulé${nbAn > 1 ? "s" : ""} (calls de vente, par contact)`, tNsPrec ? ecartDe(tNs.aTraiter, tNsPrec.aTraiter, "traitNsA") : null),
+      carte("No-shows / annulés traités", nombre(tNs.traites), "assignés à un setter et contactés depuis le RDV manqué", tNsPrec ? ecartDe(tNs.traites, tNsPrec.traites, "traitNsT") : null),
+      carte("% de traitement des no-shows / annulés", pourcent(tNs.taux), tNs.aTraiter ? `${nombre(tNs.traites)} traités sur ${nombre(tNs.aTraiter)}` : "aucun no-show ni annulé sur la période", ep(tNs.taux, tNsPrec && tNsPrec.taux)),
+      carte("Total à traiter", nombre(tTot.aTraiter), "opt-ins + no-shows / annulés", tTotPrec ? ecartDe(tTot.aTraiter, tTotPrec.aTraiter, "traitTotA") : null),
+      carte("Total traités", nombre(tTot.traites), "vraiment pris en charge par le setter", tTotPrec ? ecartDe(tTot.traites, tTotPrec.traites, "traitTotT") : null),
+      carte("% de traitement global", pourcent(tTot.taux), tTot.aTraiter ? `${nombre(tTot.traites)} traités sur ${nombre(tTot.aTraiter)}` : "—", ep(tTot.taux, tTotPrec && tTotPrec.taux)),
+    ].join("");
+  }
+
   // Trois blocs sans trou (3 / 4 / 6 cartes, chacun remplit sa ligne) :
   // etapes Setting, etapes Closing, puis taux de conversion + part du CA.
   document.getElementById(`${prefixeId}-cartes`).innerHTML = [
@@ -6419,6 +6464,8 @@ async function charger() {
           SALES_CALLS,
           (donneesSales.ventes || []).concat(donneesSales.signaturesNonEncaissees || []).map(avecSource)
         );
+        SALES_OPTINS = (donneesSales.aTraiterOptins || []).map(avecSource);
+        SALES_NOSHOWS = (donneesSales.aTraiterNoShows || []).map(avecSource);
         SALES_SOLDES = donneesSales.soldes || {};
         vueSalesClosing();
         initSalesMode();

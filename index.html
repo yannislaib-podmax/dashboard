@@ -496,6 +496,10 @@
 
     <!-- Vue 1 : performance du setter, par COHORTE de leads assignes dans la periode -->
     <div id="outbound-bloc-cohorte">
+      <h3 class="sous-section">Traitement des opt-ins et no-shows</h3>
+      <p class="sous-titre rv">Ce que le setter doit traiter sur la période, et ce qu'il a vraiment traité. Opt-ins : leads captés dans la période sans call booké (ou déjà pris en charge par un setter). No-shows et annulés : calls de vente (Closing / Rattrapage) dont le RDV tombe dans la période, comptés une fois par contact. « Traité » = lead assigné à un setter ET contacté (pour un no-show / annulé : contacté à partir du jour du RDV). % de traitement = traités / à traiter.</p>
+      <div id="outbound-traitement" class="cartes cols-3"></div>
+
       <h3 class="sous-section">Travail du setter</h3>
       <div id="outbound-cartes" class="cartes cols-4"></div>
 
@@ -708,6 +712,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=267"></script>
+<script src="/assets/app.js?v=268"></script>
 </body>
 </html>

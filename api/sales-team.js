@@ -415,9 +415,54 @@ export default async function handler(req, res) {
       { signatures: 0, ventes: 0, signeNonEncaisse: 0 },
     );
 
+    // TRAITEMENT du setter (page Setting) : ce qu'il DOIT traiter vs ce qu'il a vraiment traite.
+    //  - Opt-ins : leads captes sans call booke (ou deja pris en charge par un setter : un lead transforme en call
+    //    grace au setter reste dans le lot, sinon son succes ferait baisser le taux). Traite = setter assigne ET contacte.
+    //  - No-shows : calls de vente (Closing / Rattrapage, bookings reels) au statut No-show. Traite = le contact a un lead
+    //    avec setter assigne ET contacte a partir du jour du RDV manque.
+    const leadsParContact = new Map();
+    for (const l of leadsBrut) {
+      if (l.contactId == null) continue;
+      if (!leadsParContact.has(l.contactId)) leadsParContact.set(l.contactId, []);
+      leadsParContact.get(l.contactId).push(l);
+    }
+    const aTraiterOptins = leadsBrut
+      .filter((l) => l.capteLe && (!(l.nbCallsBookes > 0) || l.setter))
+      .map((l) => ({
+        jour: jourParis(l.capteLe),
+        contactId: l.contactId ?? null,
+        assigne: !!l.setter,
+        traite: !!(l.setter && l.dateContacte),
+        setter: l.setter || null,
+        source: l.source,
+        canal: l.canal,
+        produit: l.produit,
+      }));
+    const aTraiterNoShows = callsBrutRetenus
+      .filter((c) => (c.statut === "No-show" || c.statut === "Annulé") && !String(c.bookingId || "").startsWith("SETTER-"))
+      .map((c) => {
+        const jour = jourParis(c.jourRdvDt);
+        const lies = c.contactId != null ? leadsParContact.get(c.contactId) || [] : [];
+        const sourceLead = lies.find((l) => l.setter && l.dateContacte && jourParis(l.dateContacte) >= jour);
+        return {
+          jour,
+          type: c.statut === "Annulé" ? "annule" : "noshow",
+          contactId: c.contactId ?? null,
+          assigne: lies.some((l) => l.setter),
+          traite: !!sourceLead,
+          setter: (sourceLead && sourceLead.setter) || (lies.find((l) => l.setter) || {}).setter || null,
+          source: c.source,
+          canal: c.canal,
+          produit: c.produit,
+        };
+      })
+      .filter((r) => r.jour);
+
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
 
     return res.status(200).json({
+      aTraiterOptins,
+      aTraiterNoShows,
       soldes,
       genereLe: new Date().toISOString(),
       nbLeads: leads.length,
