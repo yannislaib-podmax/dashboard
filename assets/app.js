@@ -5472,9 +5472,11 @@ function vueOutbound() {
       nbVentes: somme(ventesSignees, "vente"),
       setter: l.setter,
       jour: l.jourAssignation,
-      contacte: stage ? stage === "contacted" || /^follow[\s-]*up/.test(stage) || issueStage : issue,
+      contacte: stage ? stage === "contacted" || /^follow[\s-]*up/.test(stage) || /^ghost/.test(stage) || issueStage : issue,
       // Stage iClosed ACTUEL = "Follow-Up Scheduled" (relance planifiee par le setter).
       followUp: /follow[\s-]*up/i.test(l.stage || ""),
+      // Stage « Ghosting » : le prospect ne répond plus après un contact, à rappeler puis à conclure par une issue.
+      ghosting: /^ghost/i.test(l.stage || ""),
       issue,
       approuve: issue && issues.includes("APPROVED"),
       closing: calls.length > 0,
@@ -5511,6 +5513,7 @@ function vueOutbound() {
       assignes: liste.length,
       contactes: liste.filter((l) => l.contacte).length,
       followUps: liste.filter((l) => l.followUp).length,
+      ghostings: liste.filter((l) => l.ghosting).length,
       sansIssue: liste.filter((l) => l.contacte && !l.issue).length,
       issues,
       approuves,
@@ -5646,8 +5649,8 @@ function vueOutbound() {
   // etapes Setting, etapes Closing, puis taux de conversion + part du CA.
   document.getElementById(`${prefixeId}-cartes`).innerHTML = [
     carte("Leads assignés", nombre(g.assignes), "à un setter sur la période", ev("assignes")),
-    carte("Leads contactés", nombre(g.contactes), "Contacted, Follow-Up, Approved ou Rejected", ev("contactes")),
-    carte("Contactés sans issue", nombre(g.sansIssue), `dont ${nombre(g.followUps)} en Follow-Up Scheduled`, ev("sansIssue")),
+    carte("Leads contactés", nombre(g.contactes), "Contacted, Follow-Up, Ghosting, Approved ou Rejected", ev("contactes")),
+    carte("Contactés sans issue", nombre(g.sansIssue), `${nombre(g.followUps)} en Follow-Up Scheduled<br>${nombre(g.ghostings)} en Ghosting<br><span style="opacity:.65;font-size:.85em">Follow-Up et Ghosting = prospects à rappeler puis à conclure par une issue</span>`, ev("sansIssue")),
     carte("Issues renseignées", nombre(g.issues), `${nombre(g.approuves)} approuvées · ${nombre(g.rejetes)} rejetées`, ev("issues")),
   ].join("");
   document.getElementById(`${prefixeId}-cartes-closing`).innerHTML = [
