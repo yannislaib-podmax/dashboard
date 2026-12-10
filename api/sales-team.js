@@ -427,6 +427,14 @@ export default async function handler(req, res) {
       if (st) return st === "contacted" || /^follow[\s-]*up/.test(st) || /^ghost/.test(st) || st === "approved" || st === "rejected";
       return !!l.dateContacte;
     };
+    // Etat du lead pour l'entonnoir de traitement : "issue" (Approved / Rejected), "attente" (Follow-Up / Ghosting),
+    // "contacte" (Contacted sans issue), "nouveau" (pas contacte).
+    const etatLead = (l) => {
+      const st = String(l.stage || "").trim().toLowerCase();
+      if (st === "approved" || st === "rejected") return "issue";
+      if (/^follow[\s-]*up/.test(st) || /^ghost/.test(st)) return "attente";
+      return estContacte(l) ? "contacte" : "nouveau";
+    };
     const leadsParContact = new Map();
     for (const l of leadsBrut) {
       if (l.contactId == null) continue;
@@ -440,6 +448,7 @@ export default async function handler(req, res) {
         contactId: l.contactId ?? null,
         assigne: !!l.setter,
         traite: !!(l.setter && estContacte(l)),
+        etat: l.setter ? etatLead(l) : "nouveau",
         setter: l.setter || null,
         source: l.source,
         canal: l.canal,
@@ -460,6 +469,7 @@ export default async function handler(req, res) {
           contactId: c.contactId ?? null,
           assigne: lies.some((l) => l.setter),
           traite: !!sourceLead,
+          etat: sourceLead ? etatLead(sourceLead) : "nouveau",
           setter: (sourceLead && sourceLead.setter) || (lies.find((l) => l.setter) || {}).setter || null,
           source: c.source,
           canal: c.canal,

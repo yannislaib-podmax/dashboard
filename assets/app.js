@@ -5598,6 +5598,8 @@ function vueOutbound() {
     };
   };
   const cj = appelsSetter(dansPeriode);
+  const ventesAcq = closingsPerimetre.filter(dansPeriode).filter((c) => c.vente).length;
+  const ventesAcqPrec = plagePrec ? closingsPerimetre.filter((c) => c.jour && c.jour >= plagePrec[0] && c.jour <= plagePrec[1]).filter((c) => c.vente).length : null;
   const cjPrec = plagePrec ? appelsSetter((c) => c.jour && c.jour >= plagePrec[0] && c.jour <= plagePrec[1]) : null;
   const evj = (cle) => (cjPrec ? ecartDe(cj[cle], cjPrec[cle], "salesOutboundJour" + cle) : null);
   const ev = (cle) => (gPrec ? ecartDe(g[cle], gPrec[cle], "salesOutbound" + cle) : null);
@@ -5630,19 +5632,51 @@ function vueOutbound() {
   if (tTotPrec) tTotPrec.taux = ratio(tTotPrec.traites, tTotPrec.aTraiter);
   const nbNs = traitement(noShowsSeuls, enPlage).aTraiter;
   const nbAn = traitement(annulesSeuls, enPlage).aTraiter;
+  // Lot a traiter (opt-ins + no-shows/annules), une ligne par contact ; chaque marche se lit en % du lot.
+  const lot = (dansLaPlage, sources = [...SALES_OPTINS, ...SALES_NOSHOWS]) => {
+    const parContact = new Map();
+    sources.forEach((r, i) => {
+      if (!r.jour || !parFiltresBarre(r) || !dansLaPlage(r.jour)) return;
+      const cle = r.contactId != null ? "c" + r.contactId : "l" + i;
+      const duSet = OUTBOUND_SETTER === "tout" || r.setter === OUTBOUND_SETTER;
+      const cur = parContact.get(cle) || { assigne: false, traite: false, etat: "nouveau" };
+      if (r.assigne && duSet) cur.assigne = true;
+      if (r.traite && duSet) {
+        cur.traite = true;
+        if (r.etat === "issue" || (r.etat === "attente" && cur.etat !== "issue") || cur.etat === "nouveau") cur.etat = r.etat || "contacte";
+      }
+      parContact.set(cle, cur);
+    });
+    const v = [...parContact.values()];
+    return {
+      aTraiter: v.length,
+      assignes: v.filter((x) => x.assigne || x.traite).length,
+      traites: v.filter((x) => x.traite).length,
+      issues: v.filter((x) => x.traite && x.etat === "issue").length,
+      attente: v.filter((x) => x.traite && x.etat === "attente").length,
+    };
+  };
   const cibleTrait = document.getElementById("outbound-traitement");
+  const ecartHtml = (e) => (e ? `<span class="st-ecart ${e.classe}">${e.texte}</span>` : "");
+  const pct0 = (v) => (v === null || v === undefined ? "—" : `${Math.round(v * 100)} %`);
   if (cibleTrait) {
-    cibleTrait.innerHTML = [
-      carte("Opt-ins à traiter", nombre(tOpt.aTraiter), "leads captés sans call booké (ou pris en charge par un setter)", tOptPrec ? ecartDe(tOpt.aTraiter, tOptPrec.aTraiter, "traitOptA") : null),
-      carte("Opt-ins traités", nombre(tOpt.traites), "assignés à un setter et contactés", tOptPrec ? ecartDe(tOpt.traites, tOptPrec.traites, "traitOptT") : null),
-      carte("% de traitement des opt-ins", pourcent(tOpt.taux), tOpt.aTraiter ? `${nombre(tOpt.traites)} traités sur ${nombre(tOpt.aTraiter)}` : "aucun opt-in sur la période", ep(tOpt.taux, tOptPrec && tOptPrec.taux)),
-      carte("No-shows / annulés à traiter", nombre(tNs.aTraiter), `${nombre(nbNs)} no-show${nbNs > 1 ? "s" : ""} · ${nombre(nbAn)} annulé${nbAn > 1 ? "s" : ""} (calls de vente, par contact)`, tNsPrec ? ecartDe(tNs.aTraiter, tNsPrec.aTraiter, "traitNsA") : null),
-      carte("No-shows / annulés traités", nombre(tNs.traites), "assignés à un setter et contactés depuis le RDV manqué", tNsPrec ? ecartDe(tNs.traites, tNsPrec.traites, "traitNsT") : null),
-      carte("% de traitement des no-shows / annulés", pourcent(tNs.taux), tNs.aTraiter ? `${nombre(tNs.traites)} traités sur ${nombre(tNs.aTraiter)}` : "aucun no-show ni annulé sur la période", ep(tNs.taux, tNsPrec && tNsPrec.taux)),
-      carte("Total à traiter", nombre(tTot.aTraiter), "opt-ins + no-shows / annulés", tTotPrec ? ecartDe(tTot.aTraiter, tTotPrec.aTraiter, "traitTotA") : null),
-      carte("Total traités", nombre(tTot.traites), "vraiment pris en charge par le setter", tTotPrec ? ecartDe(tTot.traites, tTotPrec.traites, "traitTotT") : null),
-      carte("% de traitement global", pourcent(tTot.taux), tTot.aTraiter ? `${nombre(tTot.traites)} traités sur ${nombre(tTot.aTraiter)}` : "—", ep(tTot.taux, tTotPrec && tTotPrec.taux)),
-    ].join("");
+    const L = lot(enPlage);
+    const LPrec = plagePrec ? lot(enPlagePrec) : null;
+    const etape = (cls, lib, sous, n, extra = "") =>
+      `<div class="st-etape ${cls}"><div class="st-etape-lib">${lib}<small>${sous}</small></div><div class="st-barre"><i style="width:${L.aTraiter ? Math.max(n ? 2 : 0, (n / L.aTraiter) * 100) : 0}%"></i></div><div class="st-etape-val">${nombre(n)}<small>${cls === "base" ? "100 %" : pct0(ratio(n, L.aTraiter))}</small>${extra}</div></div>`;
+    cibleTrait.innerHTML =
+      `<div class="st-tags">
+        <span class="st-tag fort">Taux de traitement <b>${pct0(L.aTraiter ? L.traites / L.aTraiter : null)}</b>${ecartHtml(LPrec && LPrec.aTraiter && L.aTraiter ? ecartPoints(L.traites / L.aTraiter, LPrec.traites / LPrec.aTraiter) : null)}</span>
+        <span class="st-tag">Opt-ins <b>${nombre(tOpt.aTraiter)}</b></span>
+        <span class="st-tag">No-shows <b>${nombre(nbNs)}</b></span>
+        <span class="st-tag">Annulés <b>${nombre(nbAn)}</b></span>
+      </div>` +
+      etape("base", "À traiter", "opt-ins + no-shows + annulés", L.aTraiter, ecartHtml(LPrec ? ecartDe(L.aTraiter, LPrec.aTraiter, "traitTotA") : null)) +
+      etape("", "Assignés à un setter", "pris en charge", L.assignes) +
+      etape("", "Contactés", "assigné ET contacté = traité", L.traites) +
+      etape("fin", "Issue renseignée", "Approved ou Rejected", L.issues) +
+      etape("attente", "En attente", "Follow-Up ou Ghosting : à rappeler", L.attente) +
+      `<div class="st-note">Les contactés restants (Contacted) sont en cours de qualification, sans issue ni attente. Reste à traiter : ${nombre(L.aTraiter - L.traites)}.</div>`;
   }
 
   // Trois blocs sans trou (3 / 4 / 6 cartes, chacun remplit sa ligne) :
@@ -5772,26 +5806,19 @@ function vueOutbound() {
     carte("Taux de show", pourcent(ratio(cj.honores, cj.conclus)), cj.conclus ? `${nombre(cj.honores)} honorés sur ${nombre(cj.conclus)} calls passés (calls de la période)` : "aucun call passé sur la période", ep(ratio(cj.honores, cj.conclus), cjPrec && ratio(cjPrec.honores, cjPrec.conclus))),
     carte("Taux de vente", pourcent(ratio(cj.ventes, cj.honores)), cj.honores ? `${nombre(cj.ventes)} ventes sur ${nombre(cj.honores)} honorés (calls de la période)` : "—", ep(ratio(cj.ventes, cj.honores), cjPrec && ratio(cjPrec.ventes, cjPrec.honores))),
   ].join("");
-  document.getElementById(`${prefixeId}-partca`).innerHTML = [
-    carte(
-      "Part des calls bookés — Setting",
-      cP.bookes ? pourcent(ratio(cP.bookesSetting, cP.bookes)) : "—",
-      cP.bookes ? `${nombre(cP.bookesSetting)} sur ${nombre(cP.bookes)} calls bookés (Closing + Rattrapage + via setter), calls dont le rendez-vous tombe sur la période` : "aucun call sur la période",
-      cP.bookes && cPPrec && cPPrec.bookes ? ep(ratio(cP.bookesSetting, cP.bookes), ratio(cPPrec.bookesSetting, cPPrec.bookes)) : null
-    ),
-    carte(
-      "Part des présents — Setting",
-      cP.presents ? pourcent(ratio(cP.presentsSetting, cP.presents)) : "—",
-      cP.presents ? `${nombre(cP.presentsSetting)} sur ${nombre(cP.presents)} calls honorés (Closing + Rattrapage + via setter)` : "aucun call honoré sur la période",
-      cP.presents && cPPrec && cPPrec.presents ? ep(ratio(cP.presentsSetting, cP.presents), ratio(cPPrec.presentsSetting, cPPrec.presents)) : null
-    ),
-    carte(
-    "Part du CA — Setting",
-    caP.total ? pourcent(ratio(caP.setting, caP.total)) : "—",
-    caP.total ? `${euros(caP.setting)} sur ${euros(caP.total)} de CA Closing + Rattrapage de la période` : "aucun CA sur la période",
-    caP.total && caPPrec && caPPrec.total ? ep(ratio(caP.setting, caP.total), ratio(caPPrec.setting, caPPrec.total)) : null
-    ),
-  ].join("");
+  const cartePoids = document.getElementById(`${prefixeId}-poids`);
+  if (cartePoids) {
+    const ligne = (lib, sous, set, tot, setPrec, totPrec, fmt) => {
+      const part = tot ? set / tot : null;
+      const prec = totPrec ? setPrec / totPrec : null;
+      return `<div class="st-poids-ligne"><div class="st-poids-lib">${lib}<small>${sous}</small></div><div class="st-barre"><i style="width:${part === null ? 0 : Math.max(set ? 1.5 : 0, part * 100)}%"></i></div><div class="st-poids-val">${pct0(part)}${ecartHtml(part !== null && prec !== null && plagePrec ? ecartPoints(part, prec) : null)}<small>${fmt(set)} sur ${fmt(tot)}</small></div></div>`;
+    };
+    cartePoids.innerHTML =
+      ligne("Calls bookés", "dont via setter", cP.bookesSetting, cP.bookes, cPPrec && cPPrec.bookesSetting, cPPrec && cPPrec.bookes, nombre) +
+      ligne("Calls honorés", "présents au rendez-vous", cP.presentsSetting, cP.presents, cPPrec && cPPrec.presentsSetting, cPPrec && cPPrec.presents, nombre) +
+      ligne("Ventes", "contrats avec ≥ 1 € encaissé", cj.ventes, ventesAcq, cjPrec && cjPrec.ventes, ventesAcqPrec, nombre) +
+      ligne("CA", "Closing + Rattrapage", caP.setting, caP.total, caPPrec && caPPrec.setting, caPPrec && caPPrec.total, euros);
+  }
 
   // Les sections « Devenir de la cohorte » et « Taux de conversion de la cohorte » ont été retirées de la vue
   // Performance : ces chiffres sont dans l'onglet Cycle de vente.
@@ -5867,6 +5894,61 @@ function vueOutbound() {
         case "tShow": return ratio(a.present, a.conclu);
         case "tVente": return ratio(a.callsVentes, a.present);
         default: return a[cle];
+      }
+    },
+  });
+
+  // Courbe du bloc 1 : poids du Setting (par jour du RDV).
+  courbeKpiPage("kpi-setting-poids", {
+    defaut: "pBookes",
+    groupes: [["Poids du Setting", ["pBookes", "pPresents", "pCa"]]],
+    metriques: metriquesCourbe,
+    jours: closingsPerimetre.filter(dansPeriode).map((c) => c.jour),
+    calcul: (cle, b) => {
+      const dansCall = (c) => dansBloc(c.jour, b);
+      if (cle === "pCa") { const c = partCaSetting(dansCall); return ratio(c.setting, c.total); }
+      const c = partCalls(dansCall);
+      return cle === "pBookes" ? ratio(c.bookesSetting, c.bookes) : ratio(c.presentsSetting, c.presents);
+    },
+  });
+
+  // Courbe du bloc 2 : ce qu'il y avait a traiter et ce qui l'a ete (par jour de capture / de RDV manque).
+  const metriquesTrait = {
+    tTraitement: { libelleCourt: "Taux de traitement", format: pourcent, decimal: true },
+    aTraiter: { libelleCourt: "À traiter (opt-ins + no-shows + annulés)", format: nombre },
+    traites: { libelleCourt: "Traités", format: nombre },
+    optA: { libelleCourt: "Opt-ins à traiter", format: nombre },
+    optT: { libelleCourt: "Opt-ins traités", format: nombre },
+    tOpt: { libelleCourt: "Taux de traitement des opt-ins", format: pourcent, decimal: true },
+    nsA: { libelleCourt: "No-shows / annulés à traiter", format: nombre },
+    nsT: { libelleCourt: "No-shows / annulés traités", format: nombre },
+    tNs: { libelleCourt: "Taux de traitement des no-shows / annulés", format: pourcent, decimal: true },
+  };
+  courbeKpiPage("kpi-setting-traitement", {
+    defaut: "tTraitement",
+    groupes: [
+      ["Global", ["tTraitement", "aTraiter", "traites"]],
+      ["Opt-ins", ["tOpt", "optA", "optT"]],
+      ["No-shows / annulés", ["tNs", "nsA", "nsT"]],
+    ],
+    metriques: metriquesTrait,
+    jours: [...SALES_OPTINS, ...SALES_NOSHOWS].filter((r) => r.jour && parFiltresBarre(r) && enPlage(r.jour)).map((r) => r.jour),
+    calcul: (cle, b) => {
+      const dansB = (j) => dansBloc(j, b);
+      const o = lot(dansB, SALES_OPTINS);
+      const n = lot(dansB, SALES_NOSHOWS);
+      const t = { aTraiter: o.aTraiter + n.aTraiter, traites: o.traites + n.traites };
+      switch (cle) {
+        case "tTraitement": return ratio(t.traites, t.aTraiter);
+        case "aTraiter": return t.aTraiter;
+        case "traites": return t.traites;
+        case "optA": return o.aTraiter;
+        case "optT": return o.traites;
+        case "tOpt": return ratio(o.traites, o.aTraiter);
+        case "nsA": return n.aTraiter;
+        case "nsT": return n.traites;
+        case "tNs": return ratio(n.traites, n.aTraiter);
+        default: return null;
       }
     },
   });
@@ -5962,11 +6044,28 @@ function vueOutbound() {
   salesRenduPodium(`${prefixeId}-classement`, lignesSetter, metriquesSetting, OUTBOUND_METRIQUE, bulleSetter);
 
   const couleurSetter = Object.fromEntries(lignesSetter.map(([nom], i) => [nom, PALETTE[i % PALETTE.length]]));
-  document.getElementById(`${prefixeId}-camemberts`).innerHTML = [
-    disque("Leads assignés par setter", lignesSetter.filter(([, p]) => p.assignes > 0).map(([nom, p]) => [nom, p.assignes, couleurSetter[nom]]), nombre),
-    disque("Calls bookés via setter, par setter", lignesSetter.filter(([, p]) => p.closing > 0).map(([nom, p]) => [nom, p.closing, couleurSetter[nom]]), nombre),
-  ].join("");
-  brancherSurvol(document.getElementById(`${prefixeId}-camemberts`));
+  const cibleTab = document.getElementById(`${prefixeId}-tableau`);
+  if (cibleTab) {
+    const tot = agreger(leads);
+    const lig = (nom, v, cls = "") =>
+      `<tr class="${cls}"><td>${nom}</td><td>${nombre(v.assignes)}</td><td>${nombre(v.contactes)}<small>${pct0(ratio(v.contactes, v.assignes))}</small></td><td>${nombre(v.issues)}</td><td>${nombre(v.followUps + v.ghostings)}</td><td>${nombre(v.closing)}</td><td>${nombre(v.ventes)}</td><td>${euros(v.encaisse || 0)}</td></tr>`;
+    cibleTab.innerHTML = `<table><thead><tr><th>Setter</th><th>Assignés</th><th>Contactés</th><th>Issues</th><th>En attente</th><th>Calls bookés</th><th>Ventes</th><th>CA encaissé</th></tr></thead><tbody>${lignesSetter.map(([nom, v]) => lig(nom, v)).join("")}${lignesSetter.length > 1 ? lig("Total", tot, "total") : ""}</tbody></table>`;
+  }
+  // Camemberts : utiles seulement a partir de 2 setters actifs (avec un seul, ce serait un disque plein).
+  const cibleCam = document.getElementById(`${prefixeId}-camemberts`);
+  if (cibleCam) {
+    const actifs = lignesSetter.filter(([, p]) => p.assignes > 0).length;
+    cibleCam.style.display = actifs > 1 ? "" : "none";
+    if (actifs > 1) {
+      cibleCam.innerHTML = [
+        disque("Leads assignés par setter", lignesSetter.filter(([, p]) => p.assignes > 0).map(([nom, p]) => [nom, p.assignes, couleurSetter[nom]]), nombre),
+        disque("Contactés par setter", lignesSetter.filter(([, p]) => p.contactes > 0).map(([nom, p]) => [nom, p.contactes, couleurSetter[nom]]), nombre),
+        disque("Calls bookés via setter, par setter", lignesSetter.filter(([, p]) => p.closing > 0).map(([nom, p]) => [nom, p.closing, couleurSetter[nom]]), nombre),
+        disque("Ventes par setter", lignesSetter.filter(([, p]) => p.ventes > 0).map(([nom, p]) => [nom, p.ventes, couleurSetter[nom]]), nombre),
+      ].join("");
+      brancherSurvol(cibleCam);
+    }
+  }
 
   // Meme re-armement de l'animation d'entree que vueSalesClosing, sinon les sections disparaissent apres un clic sur le toggle du classement.
   const cibleVue = document.getElementById("vue-sales-setting");
