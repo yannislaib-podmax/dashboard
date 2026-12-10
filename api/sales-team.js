@@ -420,6 +420,13 @@ export default async function handler(req, res) {
     //    grace au setter reste dans le lot, sinon son succes ferait baisser le taux). Traite = setter assigne ET contacte.
     //  - No-shows : calls de vente (Closing / Rattrapage, bookings reels) au statut No-show. Traite = le contact a un lead
     //    avec setter assigne ET contacte a partir du jour du RDV manque.
+    // « Contacte » = meme definition que la carte « Leads contactes » du dash : le stage iClosed ACTUEL fait foi
+    // (Contacted, Follow-Up, Ghosting, Approved, Rejected). Sans stage, on retombe sur la Date contacte.
+    const estContacte = (l) => {
+      const st = String(l.stage || "").trim().toLowerCase();
+      if (st) return st === "contacted" || /^follow[\s-]*up/.test(st) || /^ghost/.test(st) || st === "approved" || st === "rejected";
+      return !!l.dateContacte;
+    };
     const leadsParContact = new Map();
     for (const l of leadsBrut) {
       if (l.contactId == null) continue;
@@ -432,7 +439,7 @@ export default async function handler(req, res) {
         jour: jourParis(l.capteLe),
         contactId: l.contactId ?? null,
         assigne: !!l.setter,
-        traite: !!(l.setter && l.dateContacte),
+        traite: !!(l.setter && estContacte(l)),
         setter: l.setter || null,
         source: l.source,
         canal: l.canal,
@@ -443,7 +450,10 @@ export default async function handler(req, res) {
       .map((c) => {
         const jour = jourParis(c.jourRdvDt);
         const lies = c.contactId != null ? leadsParContact.get(c.contactId) || [] : [];
-        const sourceLead = lies.find((l) => l.setter && l.dateContacte && jourParis(l.dateContacte) >= jour);
+        // Traite apres le RDV manque : lead assigne au setter le jour du RDV ou apres, ou contacte a partir de ce jour.
+        const sourceLead = lies.find(
+          (l) => l.setter && estContacte(l) && ((l.dateAssignation && jourParis(l.dateAssignation) >= jour) || (l.dateContacte && jourParis(l.dateContacte) >= jour)),
+        );
         return {
           jour,
           type: c.statut === "Annulé" ? "annule" : "noshow",
