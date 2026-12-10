@@ -1486,7 +1486,22 @@ function courbeKpiPage(id, cfg) {
   courbeMultiSeries(
     `${id}-courbe`,
     tranches,
-    [{ nom: def.libelleCourt, couleur: "#C9A6FF", points: tranches.map((b) => b.v) }],
+    (() => {
+      const series = [{ nom: def.libelleCourt, couleur: "#C9A6FF", points: tranches.map((b) => b.v) }];
+      // Metrique « compagnon » (ex. CA contracte a cote du CA encaisse) : tracee en second, plus discrete.
+      const comp = cfg.compagnons && cfg.compagnons[st.metrique];
+      if (comp && cfg.metriques[comp]) {
+        series.push({
+          nom: cfg.metriques[comp].libelleCourt,
+          couleur: "#E619B0",
+          points: tranches.map((b) => {
+            const v = cfg.calcul(comp, b);
+            return v === null || v === undefined || !isFinite(v) ? 0 : v;
+          }),
+        });
+      }
+      return series;
+    })(),
     def.format,
     st.granul,
     (g) => {
@@ -5369,7 +5384,7 @@ let OUTBOUND_METRIQUE = "transformes";
 // releve de la Famille 2 et n'est pas compte ici.
 // Rang des calls Closing du Setting (R1 / R2+ / Tous), "tous" par defaut comme
 // Rattrapage. Ne touche que les etapes Closing (booke, honore, vente, CA, part du CA).
-let OUTBOUND_RANG = "tous";
+let OUTBOUND_RANG = "tous"; // le toggle de rang n'existe plus sur la page Setting : toujours « tous rangs »
 // Filtre par setter de la page Setting ("tout" = tous les setters).
 let OUTBOUND_SETTER = "tout";
 
@@ -5415,7 +5430,6 @@ function vueOutbound() {
 
   const settersOutbound = [...new Set(leadsPerimetre.filter((l) => l.setter).map((l) => l.setter))].sort();
   brancherSalesToggle("outbound-filtre", settersOutbound, () => OUTBOUND_SETTER, (v) => (OUTBOUND_SETTER = v), vueOutbound);
-  brancherSalesRangToggle("outbound-rang", () => OUTBOUND_RANG, (v) => (OUTBOUND_RANG = v), vueOutbound);
   const duRang = (c) => rangAccepte(OUTBOUND_RANG, c);
 
   const issuesParContact = new Map();
@@ -5554,6 +5568,8 @@ function vueOutbound() {
     return {
       total: somme(dansPlage, "montant"),
       setting: somme(dansPlage.filter((c) => estCallSetting(c) && duSetter(c)), "montant"),
+      encTotal: somme(dansPlage, "encaisse"),
+      encSetting: somme(dansPlage.filter((c) => estCallSetting(c) && duSetter(c)), "encaisse"),
     };
   };
   const caP = partCaSetting(dansPeriode);
@@ -5808,16 +5824,16 @@ function vueOutbound() {
   ].join("");
   const cartePoids = document.getElementById(`${prefixeId}-poids`);
   if (cartePoids) {
-    const ligne = (lib, sous, set, tot, setPrec, totPrec, fmt) => {
+    const ligne = (lib, sous, set, tot, setPrec, totPrec, fmt, detail = "") => {
       const part = tot ? set / tot : null;
       const prec = totPrec ? setPrec / totPrec : null;
-      return `<div class="st-poids-ligne"><div class="st-poids-lib">${lib}<small>${sous}</small></div><div class="st-barre"><i style="width:${part === null ? 0 : Math.max(set ? 1.5 : 0, part * 100)}%"></i></div><div class="st-poids-val">${pct0(part)}${ecartHtml(part !== null && prec !== null && plagePrec ? ecartPoints(part, prec) : null)}<small>${fmt(set)} sur ${fmt(tot)}</small></div></div>`;
+      return `<div class="st-poids-ligne"><div class="st-poids-lib">${lib}<small>${sous}</small></div><div class="st-barre"><i style="width:${part === null ? 0 : Math.max(set ? 1.5 : 0, part * 100)}%"></i></div><div class="st-poids-val">${pct0(part)}${ecartHtml(part !== null && prec !== null && plagePrec ? ecartPoints(part, prec) : null)}<small>${fmt(set)} sur ${fmt(tot)}${detail}</small></div></div>`;
     };
     cartePoids.innerHTML =
       ligne("Calls bookés", "dont via setter", cP.bookesSetting, cP.bookes, cPPrec && cPPrec.bookesSetting, cPPrec && cPPrec.bookes, nombre) +
       ligne("Calls honorés", "présents au rendez-vous", cP.presentsSetting, cP.presents, cPPrec && cPPrec.presentsSetting, cPPrec && cPPrec.presents, nombre) +
       ligne("Ventes", "contrats avec ≥ 1 € encaissé", cj.ventes, ventesAcq, cjPrec && cjPrec.ventes, ventesAcqPrec, nombre) +
-      ligne("CA", "Closing + Rattrapage", caP.setting, caP.total, caPPrec && caPPrec.setting, caPPrec && caPPrec.total, euros);
+      ligne("CA encaissé", "Closing + Rattrapage", caP.encSetting, caP.encTotal, caPPrec && caPPrec.encSetting, caPPrec && caPPrec.encTotal, euros, `<br>contracté : ${euros(caP.setting)} sur ${euros(caP.total)} (${pct0(caP.total ? caP.setting / caP.total : null)})`);
   }
 
   // Les sections « Devenir de la cohorte » et « Taux de conversion de la cohorte » ont été retirées de la vue
@@ -5841,7 +5857,8 @@ function vueOutbound() {
       tVente: { libelleCourt: "Taux de vente", format: pourcent, decimal: true },
       pBookes: { libelleCourt: "Part des calls bookés", format: pourcent, decimal: true },
       pPresents: { libelleCourt: "Part des présents", format: pourcent, decimal: true },
-      pCa: { libelleCourt: "Part du CA", format: pourcent, decimal: true },
+      pCa: { libelleCourt: "Part du CA encaissé", format: pourcent, decimal: true },
+      pCaC: { libelleCourt: "Part du CA contracté", format: pourcent, decimal: true },
       leadsParCall: { libelleCourt: "Leads pour 1 call booké", format: nombre },
       leadsParVente: { libelleCourt: "Leads pour 1 vente", format: nombre },
       meilleurJour: { libelleCourt: "Meilleur jour (leads contactés)", format: nombre },
@@ -5901,12 +5918,14 @@ function vueOutbound() {
   // Courbe du bloc 1 : poids du Setting (par jour du RDV).
   courbeKpiPage("kpi-setting-poids", {
     defaut: "pBookes",
-    groupes: [["Poids du Setting", ["pBookes", "pPresents", "pCa"]]],
+    compagnons: { pCa: "pCaC" },
+    groupes: [["Poids du Setting", ["pBookes", "pPresents", "pCa", "pCaC"]]],
     metriques: metriquesCourbe,
     jours: closingsPerimetre.filter(dansPeriode).map((c) => c.jour),
     calcul: (cle, b) => {
       const dansCall = (c) => dansBloc(c.jour, b);
-      if (cle === "pCa") { const c = partCaSetting(dansCall); return ratio(c.setting, c.total); }
+      if (cle === "pCa") { const c = partCaSetting(dansCall); return ratio(c.encSetting, c.encTotal); }
+      if (cle === "pCaC") { const c = partCaSetting(dansCall); return ratio(c.setting, c.total); }
       const c = partCalls(dansCall);
       return cle === "pBookes" ? ratio(c.bookesSetting, c.bookes) : ratio(c.presentsSetting, c.presents);
     },
@@ -5956,10 +5975,11 @@ function vueOutbound() {
   // Courbe de la vue Cycle de vente : calls via setter par JOUR DU CALL.
   courbeKpiPage("kpi-setting-cycle", {
     defaut: "closing",
+    compagnons: { encaisse: "ca", pCa: "pCaC" },
     groupes: [
       ["Calls via setter", ["closing", "conclus", "honores", "ventes", "encaisse", "ca"]],
       ["Taux du cycle de vente", ["tAnnul", "tShow", "tVente"]],
-      ["Poids du Setting", ["pBookes", "pPresents", "pCa"]],
+      ["Poids du Setting", ["pBookes", "pPresents", "pCa", "pCaC"]],
     ],
     metriques: metriquesCourbe,
     jours: closingsPerimetre.filter(dansPeriode).map((c) => c.jour),
@@ -5972,7 +5992,8 @@ function vueOutbound() {
         case "closing": case "conclus": case "honores": case "ventes": case "ca": case "encaisse": return appelsSetter(dansCall)[cle];
         case "pBookes": { const c = partCalls(dansCall); return ratio(c.bookesSetting, c.bookes); }
         case "pPresents": { const c = partCalls(dansCall); return ratio(c.presentsSetting, c.presents); }
-        case "pCa": { const c = partCaSetting(dansCall); return ratio(c.setting, c.total); }
+        case "pCa": { const c = partCaSetting(dansCall); return ratio(c.encSetting, c.encTotal); }
+        case "pCaC": { const c = partCaSetting(dansCall); return ratio(c.setting, c.total); }
         default: return null;
       }
     },

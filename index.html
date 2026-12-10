@@ -491,12 +491,11 @@
     </div>
 
     <div class="toggle-granularite" id="outbound-filtre"></div>
-    <div class="toggle-granularite" id="outbound-rang"></div>
 
     <div id="outbound-bloc-cohorte">
       <!-- 1 · Poids du Setting dans l'acquisition globale -->
       <h3 class="sous-section">1 · Poids du Setting dans l'acquisition</h3>
-      <p class="sous-titre rv">Base : toute l'acquisition de la période (calls de vente Closing + Rattrapage + via setter, comptés au jour du rendez-vous). La barre pleine = la part qui vient du Setting.</p>
+      <p class="sous-titre rv">Base : toute l'acquisition de la période, tous rangs (calls de vente Closing + Rattrapage + via setter, comptés au jour du rendez-vous). La barre pleine = la part qui vient du Setting.</p>
       <div class="glass st-poids rv" id="outbound-poids"></div>
       <h3 class="sous-titre-fort rv">Évolution du poids du Setting</h3>
       <div class="kpi-select" id="kpi-setting-poids-courbe-metrique"></div>
@@ -513,7 +512,7 @@
 
       <!-- 3 · Ce que ça a rapporté -->
       <h3 class="sous-section">3 · Ce que ça a rapporté</h3>
-      <p class="sous-titre rv">Base : les calls pris via setter dont le rendez-vous tombe dans la période (même axe que la page Closing). Ventes = au moins 1 € encaissé ; signatures = contrat signé.</p>
+      <p class="sous-titre rv">Base : tous rangs, les calls pris via setter dont le rendez-vous tombe dans la période (même axe que la page Closing). Ventes = au moins 1 € encaissé ; signatures = contrat signé.</p>
       <div id="outbound-cartes-closing" class="cartes cols-5"></div>
       <div id="outbound-taux" class="cartes cols-3"></div>
 
@@ -709,6 +708,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=271"></script>
+<script src="/assets/app.js?v=272"></script>
 </body>
 </html>
