@@ -2014,3 +2014,10 @@ tr.total td {
   .st-poids-ligne, .st-etape { grid-template-columns: 1fr; gap: 6px; }
   .st-poids-val, .st-etape-val { text-align: left; }
 }
+
+#outbound-camemberts { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 901px) {
+  #outbound-camemberts { grid-template-columns: repeat(6, 1fr); }
+  #outbound-camemberts > * { grid-column: span 3; }
+  #outbound-camemberts > *:nth-child(-n+3) { grid-column: span 2; }
+}

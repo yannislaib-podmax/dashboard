@@ -5699,8 +5699,8 @@ function vueOutbound() {
   // etapes Setting, etapes Closing, puis taux de conversion + part du CA.
   document.getElementById(`${prefixeId}-cartes`).innerHTML = [
     carte("Leads assignés", nombre(g.assignes), "à un setter sur la période", ev("assignes")),
-    carte("Leads contactés", nombre(g.contactes), "Contacted, Follow-Up, Ghosting, Approved ou Rejected", ev("contactes")),
-    carte("Contactés sans issue", nombre(g.sansIssue), `${nombre(g.followUps)} en Follow-Up Scheduled<br>${nombre(g.ghostings)} en Ghosting<br><span style="opacity:.65;font-size:.85em">Follow-Up et Ghosting = prospects à rappeler puis à conclure par une issue</span>`, ev("sansIssue")),
+    carte("Leads contactés", nombre(g.contactes), "passés au moins par « Contacted »", ev("contactes")),
+    carte("Contactés sans issue", nombre(g.sansIssue), `${nombre(g.followUps)} Follow-Up · ${nombre(g.ghostings)} Ghosting`, ev("sansIssue")),
     carte("Issues renseignées", nombre(g.issues), `${nombre(g.approuves)} approuvées · ${nombre(g.rejetes)} rejetées`, ev("issues")),
   ].join("");
   document.getElementById(`${prefixeId}-cartes-closing`).innerHTML = [
@@ -5715,10 +5715,9 @@ function vueOutbound() {
   document.getElementById(`${prefixeId}-taux-setting`).innerHTML = [
     carte("Taux de contact", pourcent(ratio(g.contactes, g.assignes)), g.assignes ? `${nombre(g.contactes)} contactés sur ${nombre(g.assignes)} assignés` : "—", ep(ratio(g.contactes, g.assignes), gPrec && ratio(gPrec.contactes, gPrec.assignes))),
     carte("Taux d'issue", pourcent(ratio(g.issues, g.contactes)), g.contactes ? `${nombre(g.issues)} issues sur ${nombre(g.contactes)} contactés` : "—", ep(ratio(g.issues, g.contactes), gPrec && ratio(gPrec.issues, gPrec.contactes))),
-    carte("Taux de transfo", pourcent(ratio(g.closingContacte, g.contactes)), g.contactes ? `${nombre(g.closingContacte)} contactés ou approuvés ayant un call Closing/Rattrapage via setter, sur ${nombre(g.contactes)} contactés (cohorte)` : "—", ep(ratio(g.closingContacte, g.contactes), gPrec && ratio(gPrec.closingContacte, gPrec.contactes))),
+    carte("Taux de transfo", pourcent(ratio(g.closingContacte, g.contactes)), g.contactes ? `${nombre(g.closingContacte)} avec un call booké sur ${nombre(g.contactes)} contactés` : "—", ep(ratio(g.closingContacte, g.contactes), gPrec && ratio(gPrec.closingContacte, gPrec.contactes))),
   ].join("");
-  // Efficacite (cohorte des leads assignes sur la periode) : meme logique que l'Efficacite de l'Outbound,
-  // avec des leads a la place des appels. Meilleur jour = jour d'assignation qui a donne le plus de leads contactes.
+  // Meilleur jour (utilise par la courbe d'evolution) : jour d'assignation ayant donne le plus de leads contactes.
   const meilleurJourSetting = (liste) => {
     const parJourContact = {};
     liste.forEach((l) => {
@@ -5730,17 +5729,6 @@ function vueOutbound() {
     });
     return m;
   };
-  const mj = meilleurJourSetting(leads);
-  const ratioEff = (num, den) => (num > 0 ? Math.round(den / num) : null);
-  const cibleEffSetting = document.getElementById(`${prefixeId}-efficacite`);
-  if (cibleEffSetting)
-    cibleEffSetting.innerHTML = [
-      carte("Leads pour 1 call booké", g.callsBookes > 0 ? nombre(ratioEff(g.callsBookes, g.assignes)) : "—", g.callsBookes ? `${nombre(g.assignes)} leads assignés pour ${nombre(g.callsBookes)} calls bookés via setter` : "aucun call booké via setter", null),
-      carte("Leads pour 1 vente", g.ventes > 0 ? nombre(ratioEff(g.ventes, g.assignes)) : "—", g.ventes ? `${nombre(g.assignes)} leads assignés pour ${nombre(g.ventes)} vente${g.ventes > 1 ? "s" : ""}` : "aucune vente sur la période", null),
-      carte("Meilleur jour", mj ? nombre(mj.n) : "—", mj ? `leads contactés, assignés le ${jourCourt(mj.jour)}` : "—", null),
-      carte("Lead → call booké", g.assignes ? pourcent(ratio(g.closingLeads, g.assignes)) : "—", g.assignes ? `${nombre(g.closingLeads)} leads avec un call via setter sur ${nombre(g.assignes)} assignés (${nombre(g.assignes - g.closingLeads)} sans call)` : "aucun lead assigné sur la période", null),
-    ].join("");
-
   // Rythme du setter : un « jour travaille » = un jour ou le setter a fait passer au moins un lead a « Contacted » (date de contact).
   const joursTravaillesSetting = (liste) => new Set(liste.filter((l) => l.contacte && l.jourContacte).map((l) => `${l.setter}|${l.jourContacte}`));
   const parJourTravaille = (n, jours) => (jours ? (n / jours).toFixed(1).replace(".", ",") : "—");
@@ -5750,12 +5738,9 @@ function vueOutbound() {
   const nbSetters = new Set([...jtSet].map((k) => k.split("|")[0])).size;
   const cibleRythmeSetting = document.getElementById(`${prefixeId}-rythme`);
   if (cibleRythmeSetting)
-    cibleRythmeSetting.innerHTML = [
-      carte("Jours travaillés (cumul setters)", nombre(jt), jt ? `somme des jours où chaque setter a contacté au moins un lead : ${nombre(nbJoursCal)} jour${nbJoursCal > 1 ? "s" : ""} calendaire${nbJoursCal > 1 ? "s" : ""}, ${nombre(nbSetters)} setter${nbSetters > 1 ? "s" : ""}` : "aucun lead contacté sur la période", null),
-      carte("Leads contactés / jour travaillé", parJourTravaille(g.contactes, jt), jt ? `${nombre(g.contactes)} leads contactés sur ${nombre(jt)} jours travaillés` : "—", null),
-      carte("Issues / jour travaillé", parJourTravaille(g.issues, jt), jt ? `${nombre(g.issues)} issues renseignées` : "—", null),
-      carte("Calls bookés / jour travaillé", parJourTravaille(g.callsBookes, jt), jt ? `${nombre(g.callsBookes)} calls bookés via setter` : "—", null),
-    ].join("");
+    cibleRythmeSetting.innerHTML = jt
+      ? `<strong>Rythme</strong> : ${nombre(jt)} jour${jt > 1 ? "s" : ""} travaillé${jt > 1 ? "s" : ""} (cumul setters) · ${parJourTravaille(g.contactes, jt)} contactés / jour · ${parJourTravaille(g.issues, jt)} issues / jour · ${parJourTravaille(g.callsBookes, jt)} calls bookés / jour`
+      : "<strong>Rythme</strong> : aucun lead contacté sur la période";
 
   // Reactivite : delai capture du lead -> 1er contact. Mediane (robuste aux leads oublies un week-end) + part des leads contactes sous un seuil.
   const mediane = (a) => {
@@ -5785,15 +5770,6 @@ function vueOutbound() {
   const maintenant = Date.now();
   const nonContactes = leads.filter((l) => !l.contacte);
   const nonContactes24h = nonContactes.filter((l) => l.capteMs !== null && maintenant - l.capteMs > 86400000).length;
-  const cibleReaSetting = document.getElementById(`${prefixeId}-reactivite`);
-  if (cibleReaSetting)
-    cibleReaSetting.innerHTML = [
-      carte("Délai médian capture → contact", dureeCourte(rea.mediane), rea.n ? `${nombre(rea.n)} leads mesurés sur ${nombre(g.contactes)} contactés` : "aucun lead contacté mesurable", null),
-      carte("Contactés en moins d'1 h", rea.n ? pourcent(rea.p1h) : "—", rea.n ? `part des ${nombre(rea.n)} leads mesurés contactés dans l'heure qui suit la capture` : "—", null),
-      carte("Contactés en moins de 24 h", rea.n ? pourcent(rea.p24h) : "—", rea.n ? `part des ${nombre(rea.n)} leads mesurés contactés dans les 24 h` : "—", null),
-      carte("Pas encore contactés", nombre(nonContactes.length), nonContactes.length ? `dont ${nombre(nonContactes24h)} capturés il y a plus de 24 h` : "tous les leads assignés sont contactés", null),
-    ].join("");
-
   // Process respecte : part des leads avec une issue qui sont passes par « Contacted » avant (regle : appeler d'abord, issue ensuite).
   // Mesure uniquement a partir de decembre 2026 (date de mise en place de la regle) : avant, « Date contacte » n'est pas fiable.
   const DEBUT_PROCESS = "2026-12-01";
@@ -5807,20 +5783,20 @@ function vueOutbound() {
     parSetterProc.set(nom, (parSetterProc.get(nom) || 0) + 1);
   });
   const pireSetter = [...parSetterProc.entries()].sort((a, b) => b[1] - a[1])[0];
-  const cibleProcSetting = document.getElementById(`${prefixeId}-process`);
-  if (cibleProcSetting)
-    cibleProcSetting.innerHTML = [
-      carte("Process respecté", avecIssueProc.length ? pourcent((avecIssueProc.length - sautes.length) / avecIssueProc.length) : "—", avecIssueProc.length ? `${nombre(avecIssueProc.length - sautes.length)} issues sur ${nombre(avecIssueProc.length)} sont passées par « Contacted » avant d'être données` : "aucune issue depuis le 1er décembre sur la période", null),
-      carte("Issues sans « Contacted »", nombre(sautes.length), sautes.length ? "leads passés de New Lead directement à une issue, sans appel tracé" : "aucune issue donnée sans passage par « Contacted »", null),
-      carte("Rejets directs", nombre(rejetsDirects), rejetsDirects ? "leads rejetés sans passage par « Contacted »" : "aucun rejet direct", null),
-      carte("Setter à recadrer", pireSetter ? pireSetter[0] : "—", pireSetter ? `${nombre(pireSetter[1])} issue${pireSetter[1] > 1 ? "s" : ""} sans « Contacted »` + (parSetterProc.size > 1 ? ` (${[...parSetterProc.entries()].map(([n, c]) => `${n} : ${c}`).join(", ")})` : "") : "tous les setters respectent le process", null),
+  const procCarte = carte("Process respecté", avecIssueProc.length ? pourcent((avecIssueProc.length - sautes.length) / avecIssueProc.length) : "—", avecIssueProc.length ? `${nombre(sautes.length)} issue${sautes.length > 1 ? "s" : ""} sans « Contacted »${rejetsDirects ? ` (dont ${nombre(rejetsDirects)} rejet${rejetsDirects > 1 ? "s" : ""} direct${rejetsDirects > 1 ? "s" : ""})` : ""}${pireSetter && parSetterProc.size > 0 ? ` · à recadrer : ${pireSetter[0]}` : ""}` : "aucune issue depuis le 1er déc.", null);
+  const cibleReaSetting = document.getElementById(`${prefixeId}-reactivite`);
+  if (cibleReaSetting)
+    cibleReaSetting.innerHTML = [
+      carte("Délai médian capture → contact", dureeCourte(rea.mediane), rea.n ? `${nombre(rea.n)} leads mesurés` : "aucun lead mesurable", null),
+      carte("Contactés en moins d'1 h", rea.n ? pourcent(rea.p1h) : "—", rea.n ? `${pourcent(rea.p24h)} en moins de 24 h` : "—", null),
+      procCarte,
     ].join("");
 
   // Taux du cycle de vente : calls via setter dont le rendez-vous tombe sur la periode (meme axe que les cartes au-dessus).
   document.getElementById(`${prefixeId}-taux`).innerHTML = [
     carte("Taux d'annulation", pourcent(ratio(cj.annules, cj.closing)), cj.closing ? `${nombre(cj.annules)} annulés sur ${nombre(cj.closing)} calls bookés` + detailAnnulation(cj.annules, cj.annulesCloser, cj.annulesProspect) : "aucun call booké sur la période", cjPrec && ratio(cj.annules, cj.closing) !== null && ratio(cjPrec.annules, cjPrec.closing) !== null ? ecartPoints(ratio(cj.annules, cj.closing), ratio(cjPrec.annules, cjPrec.closing), true) : null),
     carte("Taux de show", pourcent(ratio(cj.honores, cj.conclus)), cj.conclus ? `${nombre(cj.honores)} honorés sur ${nombre(cj.conclus)} calls passés (calls de la période)` : "aucun call passé sur la période", ep(ratio(cj.honores, cj.conclus), cjPrec && ratio(cjPrec.honores, cjPrec.conclus))),
-    carte("Taux de vente", pourcent(ratio(cj.ventes, cj.honores)), cj.honores ? `${nombre(cj.ventes)} ventes sur ${nombre(cj.honores)} honorés (calls de la période)` : "—", ep(ratio(cj.ventes, cj.honores), cjPrec && ratio(cjPrec.ventes, cjPrec.honores))),
+    carte("Taux de vente", pourcent(ratio(cj.ventes, cj.honores)), cj.honores ? `${nombre(cj.ventes)} vente${cj.ventes > 1 ? "s" : ""} sur ${nombre(cj.honores)} honoré${cj.honores > 1 ? "s" : ""} (calls de la période)` : "—", ep(ratio(cj.ventes, cj.honores), cjPrec && ratio(cjPrec.ventes, cjPrec.honores))),
   ].join("");
   const cartePoids = document.getElementById(`${prefixeId}-poids`);
   if (cartePoids) {
@@ -6024,54 +6000,7 @@ function vueOutbound() {
     .map(([nom, liste]) => [nom, agreger(liste)])
     .sort((a, b) => b[1].assignes - a[1].assignes);
 
-  const metriquesSetting = {
-    assignes: { libelleCourt: "Leads assignés", valeur: (v) => v.assignes, format: nombre, secondaire: () => null },
-    contactes: {
-      libelleCourt: "Leads contactés",
-      valeur: (v) => v.contactes,
-      format: nombre,
-      secondaire: (v) => (v.assignes > 0 ? `${Math.round((v.contactes / v.assignes) * 100)} % des assignés` : null),
-    },
-    issues: {
-      libelleCourt: "Issues renseignées",
-      valeur: (v) => v.issues,
-      format: nombre,
-      secondaire: (v) => (v.contactes > 0 ? `${Math.round((v.issues / v.contactes) * 100)} % des contactés` : null),
-    },
-    transformes: {
-      libelleCourt: "Call booké via setter",
-      valeur: (v) => v.closing,
-      format: nombre,
-      secondaire: (v) => (v.assignes > 0 ? `${Math.round((v.closing / v.assignes) * 100)} % transfo` : null),
-    },
-    ca: { libelleCourt: "CA encaissé", valeur: (v) => v.encaisse || 0, format: euros, secondaire: (v) => `${nombre(v.ventes)} vente${v.ventes > 1 ? "s" : ""} · contracté ${euros(v.ca)}` },
-  };
-  brancherSalesMetrique(
-    `${prefixeId}-metrique`,
-    metriquesSetting,
-    () => OUTBOUND_METRIQUE,
-    (v) => (OUTBOUND_METRIQUE = v),
-    vueOutbound
-  );
-  const bulleSetter = (nom, v) => `
-    <strong>${nom}</strong>
-    <span>Assignés<b>${nombre(v.assignes)}</b></span>
-    <span>Contactés<b>${nombre(v.contactes)}</b></span>
-    <span>Issues<b>${nombre(v.issues)}</b></span>
-    <span>Call booké via setter<b>${nombre(v.closing)}</b></span>
-    <span>CA encaissé<b>${euros(v.encaisse || 0)}</b></span>
-    <span>CA contracté<b>${euros(v.ca)}</b></span>
-    ${v.assignes > 0 ? `<span class="bulle-pied">${Math.round((v.closing / v.assignes) * 100)} % de transfo</span>` : ""}`;
-  salesRenduPodium(`${prefixeId}-classement`, lignesSetter, metriquesSetting, OUTBOUND_METRIQUE, bulleSetter);
-
   const couleurSetter = Object.fromEntries(lignesSetter.map(([nom], i) => [nom, PALETTE[i % PALETTE.length]]));
-  const cibleTab = document.getElementById(`${prefixeId}-tableau`);
-  if (cibleTab) {
-    const tot = agreger(leads);
-    const lig = (nom, v, cls = "") =>
-      `<tr class="${cls}"><td>${nom}</td><td>${nombre(v.assignes)}</td><td>${nombre(v.contactes)}<small>${pct0(ratio(v.contactes, v.assignes))}</small></td><td>${nombre(v.issues)}</td><td>${nombre(v.followUps + v.ghostings)}</td><td>${nombre(v.closing)}</td><td>${nombre(v.ventes)}</td><td>${euros(v.encaisse || 0)}</td></tr>`;
-    cibleTab.innerHTML = `<table><thead><tr><th>Setter</th><th>Assignés</th><th>Contactés</th><th>Issues</th><th>En attente</th><th>Calls bookés</th><th>Ventes</th><th>CA encaissé</th></tr></thead><tbody>${lignesSetter.map(([nom, v]) => lig(nom, v)).join("")}${lignesSetter.length > 1 ? lig("Total", tot, "total") : ""}</tbody></table>`;
-  }
   // Camemberts : utiles seulement a partir de 2 setters actifs (avec un seul, ce serait un disque plein).
   const cibleCam = document.getElementById(`${prefixeId}-camemberts`);
   if (cibleCam) {
@@ -6083,6 +6012,7 @@ function vueOutbound() {
         disque("Contactés par setter", lignesSetter.filter(([, p]) => p.contactes > 0).map(([nom, p]) => [nom, p.contactes, couleurSetter[nom]]), nombre),
         disque("Calls bookés via setter, par setter", lignesSetter.filter(([, p]) => p.closing > 0).map(([nom, p]) => [nom, p.closing, couleurSetter[nom]]), nombre),
         disque("Ventes par setter", lignesSetter.filter(([, p]) => p.ventes > 0).map(([nom, p]) => [nom, p.ventes, couleurSetter[nom]]), nombre),
+        disque("CA encaissé par setter", lignesSetter.filter(([, p]) => (p.encaisse || 0) > 0).map(([nom, p]) => [nom, p.encaisse, couleurSetter[nom]]), euros),
       ].join("");
       brancherSurvol(cibleCam);
     }
