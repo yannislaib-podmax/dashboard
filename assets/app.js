@@ -3585,15 +3585,15 @@ let TRACK_RDV_TOUS = [];
 let TRACK_CLOSING_TOUS = [];
 let TRACK_RATT = [];
 
-let TRACK_DIMENSION = "source"; // "source" | "campagne" | "content"
+let TRACK_DIMENSION = "source"; // "source" | "canal" | "campagne" | "term" | "content"
 let TRACK_METRIQUE = "ca"; // "ca" | "present" | "booke"
 
 // "Source" et "Canal" utilisent les champs de qualification (pas les UTM) :
 // Source = Ads/Organique/Recommandation/Autre, Canal = Instagram/TikTok/Facebook...
 // "Campagne" et "Content" restent les UTM bruts (granularité pub, pas de
 // qualification équivalente ailleurs dans Airtable).
-const TRACK_CHAMP = { source: "source", canal: "canal", campagne: "utmCampaign", content: "utmContent" };
-const TRACK_LIBELLE = { source: "source", canal: "canal", campagne: "campagne", content: "content" };
+const TRACK_CHAMP = { source: "source", canal: "canal", campagne: "utmCampaign", term: "utmTerm", content: "utmContent" };
+const TRACK_LIBELLE = { source: "source", canal: "canal", campagne: "campagne", term: "ad set (term)", content: "content" };
 const TRACK_NON_RENSEIGNE = "Non renseigné";
 
 // Même filtre période (DEBUT/FIN) ET même filtre Canal/Produit/Source (barre

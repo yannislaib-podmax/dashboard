@@ -21,6 +21,7 @@ const CHAMPS_LEADS = {
   fldZdsEwaqcwqjqtg: "utmSource",
   fldptIrzRFTSHlI97: "utmCampaign",
   fldSuIDEn4U2QuUPv: "utmContent",
+  fldQCGMkmpVKjia2f: "utmTerm", // ad set Meta
   fldreiHMlZQd2xHX3: "nbCalls", // nombre de calls bookes du lead (0 = opt-in sans creneau)
   fldPQJPP97FujIbNm: "contactId", // sert a savoir si le contact est suivi par un setter (relance setter)
   fldrhu8o1b2Oroz5b: "setter", // Setter Owner iClosed : rempli = lead travaille par un setter
@@ -35,6 +36,7 @@ const CHAMPS_CALL_BOOKED = {
   fldpmUNWfCbtLJFpv: "utmSource",
   fldSwOg00BaGNc9eH: "utmCampaign",
   fldTeh1hsGiPQGpN8: "utmContent",
+  fldGY3yEmcGKZ3SBJ: "utmTerm", // ad set Meta
   fldS2brPeHHyuCRf3: "present",
   fldHub4Sw3d9ZiEzC: "conclu",
   fldwA9cRx6qHqForP: "vente", // formule iClosed (SALE) : remplacee par les contrats, voir handler

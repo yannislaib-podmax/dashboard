@@ -280,7 +280,7 @@
 
     <p class="convention rv">
       <strong>Chaque lead et chaque rendez-vous ne comptent qu'une fois.</strong>
-      Changer de dimension (Source / Campagne / Content) ne change pas les
+      Changer de dimension (Source / Canal / Campagne / Term / Content) ne change pas les
       volumes totaux : ça change seulement la façon de les découper. Le CA
       encaissé (avant frais, remboursements déduits) est daté du jour de
       signature du contrat ; le contracté est rappelé en dessous.
@@ -290,6 +290,7 @@
       <button type="button" class="actif" data-dimension="source">Source</button>
       <button type="button" data-dimension="canal">Canal</button>
       <button type="button" data-dimension="campagne">Campagne</button>
+      <button type="button" data-dimension="term">Term (ad set)</button>
       <button type="button" data-dimension="content">Content</button>
     </div>
     <div class="toggle-granularite" id="tracking-rang"></div>
@@ -581,11 +582,6 @@
       <h3 class="sous-titre-fort rv">Évolution de la réactivité</h3>
       <div class="kpi-select" id="kpi-prequalif-rea-courbe-metrique"></div>
       <div class="glass courbe-carte rv" id="kpi-prequalif-rea-courbe"></div>
-
-      <!-- 5 · Rémunération -->
-      <h3 class="sous-section">5 · Rémunération et objectif</h3>
-      <p class="sous-titre rv">10 € par call présent préqualifié, sur le mois en cours. À 100 calls présents, la commission est revalorisée ou un bonus est ajouté.</p>
-      <div id="prequalif-remu" class="cartes cols-4"></div>
     </div>
   </section>
 
@@ -709,6 +705,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=304"></script>
+<script src="/assets/app.js?v=306"></script>
 </body>
 </html>
