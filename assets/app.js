@@ -6009,6 +6009,7 @@ function vueOutbound() {
   // Courbe de la vue Performance : tout en cohorte (jour d'assignation du lead).
   courbeKpiPage("kpi-setting", {
     defaut: "assignes",
+    comparer: true,
     groupes: [
       ["Travail du setter", ["assignes", "contactes", "issues"]],
       ["Taux du Setting", ["tContact", "tIssue", "tTransfo"]],
@@ -6052,6 +6053,7 @@ function vueOutbound() {
   // Courbe du bloc 1 : poids du Setting (par jour du RDV).
   courbeKpiPage("kpi-setting-poids", {
     defaut: "pBookes",
+    comparer: true,
     compagnons: { pCa: "pCaC" },
     groupes: [["Poids du Setting", ["pBookes", "pPresents", "pCa", "pCaC"]]],
     metriques: metriquesCourbe,
@@ -6079,6 +6081,7 @@ function vueOutbound() {
   };
   courbeKpiPage("kpi-setting-traitement", {
     defaut: "tTraitement",
+    comparer: true,
     groupes: [
       ["Global", ["tTraitement", "aTraiter", "traites"]],
       ["Opt-ins", ["tOpt", "optA", "optT"]],
@@ -6109,6 +6112,7 @@ function vueOutbound() {
   // Courbe de la vue Cycle de vente : calls via setter par JOUR DU CALL.
   courbeKpiPage("kpi-setting-cycle", {
     defaut: "closing",
+    comparer: true,
     compagnons: { encaisse: "ca", pCa: "pCaC" },
     groupes: [
       ["Calls via setter", ["closing", "conclus", "honores", "ventes", "encaisse", "ca"]],
@@ -6300,13 +6304,24 @@ function vuePrequalif() {
     carte("Préqualifiés après 1 h", nombre(a.delais.filter((x) => x > 60).length), a.delais.length ? `sur ${nombre(a.delais.length)} préqualifiés` : "—", null),
   ].join("");
 
-  const ligneImpact = (nom, st) => `${nom} : ${st.conclus ? pourcent(tShowDe(st)) : "—"}`;
-  cibleImpact.innerHTML = [
-    carte("Show-up des préqualifiés", a.sp.conclus ? pourcent(tShowDe(a.sp)) : "—", a.sp.conclus ? `${nombre(a.sp.presents)} présents sur ${nombre(a.sp.conclus)} calls conclus` : "aucun call conclu parmi les préqualifiés", aPrec && aPrec.sp.conclus ? ep(tShowDe(a.sp), tShowDe(aPrec.sp)) : null),
-    carte("Show-up des non préqualifiés", a.sn.conclus ? pourcent(tShowDe(a.sn)) : "—", a.sn.conclus ? `${nombre(a.sn.presents)} présents sur ${nombre(a.sn.conclus)} calls conclus` : "aucun call conclu parmi les non préqualifiés", null),
-    carte("Annulation des préqualifiés", a.sp.n ? pourcent(tAnnulDe(a.sp)) : "—", a.sp.n ? `${nombre(a.sp.annules)} annulés sur ${nombre(a.sp.n)} calls` : "—", aPrec && aPrec.sp.n ? ep(tAnnulDe(a.sp), tAnnulDe(aPrec.sp), true) : null),
-    carte("Annulation des non préqualifiés", a.sn.n ? pourcent(tAnnulDe(a.sn)) : "—", a.sn.n ? `${nombre(a.sn.annules)} annulés sur ${nombre(a.sn.n)} calls` : "—", null),
-  ].join("");
+  // Impact : barres preqalifies vs non preqalifies + phrase de verdict (ecart en points).
+  const tSP = a.sp.conclus ? tShowDe(a.sp) : null;
+  const tSN = a.sn.conclus ? tShowDe(a.sn) : null;
+  const tAP = a.sp.n ? tAnnulDe(a.sp) : null;
+  const tAN = a.sn.n ? tAnnulDe(a.sn) : null;
+  const barrePq = (nom, v, cls, detail) =>
+    `<div class="pq-barre ${cls}"><span>${nom}<small>${detail}</small></span><div class="st-barre"><i style="width:${v === null ? 0 : Math.max(2, Math.round(v * 100))}%"></i></div><b>${v === null ? "—" : pourcent(v)}</b></div>`;
+  const pts = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100))} point${Math.abs(Math.round(x * 100)) > 1 ? "s" : ""}`;
+  const phrases = [];
+  if (tSP !== null && tSN !== null) phrases.push(`${tSP >= tSN ? "ajoute" : "retire"} ${pts(Math.abs(tSP - tSN)).replace(/^[+−]/, "")} de show-up`);
+  if (tAP !== null && tAN !== null && tAP !== tAN) phrases.push(`${tAP < tAN ? "réduit" : "augmente"} l'annulation de ${pts(Math.abs(tAN - tAP)).replace(/^[+−]/, "")}`);
+  const bonne = tSP !== null && tSN !== null ? tSP >= tSN : true;
+  cibleImpact.innerHTML =
+    barrePq("Show-up des préqualifiés", tSP, "preq", a.sp.conclus ? `${nombre(a.sp.presents)} présents sur ${nombre(a.sp.conclus)} conclus` : "aucun call conclu") +
+    barrePq("Show-up des non préqualifiés", tSN, "non", a.sn.conclus ? `${nombre(a.sn.presents)} présents sur ${nombre(a.sn.conclus)} conclus` : "aucun call conclu") +
+    barrePq("Annulation des préqualifiés", tAP, "preq", a.sp.n ? `${nombre(a.sp.annules)} annulés sur ${nombre(a.sp.n)} calls` : "—") +
+    barrePq("Annulation des non préqualifiés", tAN, "non", a.sn.n ? `${nombre(a.sn.annules)} annulés sur ${nombre(a.sn.n)} calls` : "—") +
+    (phrases.length ? `<div class="pq-verdict ${bonne ? "bon" : "mauvais"}">La préqualif ${phrases.join(" et ")}.</div>` : "");
 
   cibleCycle.innerHTML = [
     carte("Calls présents préqualifiés", nombre(a.presents), a.conclus ? `${pourcent(ratio(a.presents, a.conclus))} de show-up sur ${nombre(a.conclus)} conclus` : "—", aPrec ? { classe: "stable", texte: `${nombre(aPrec.presents)} sur la période précédente` } : null),
@@ -6330,51 +6345,63 @@ function vuePrequalif() {
     ].join("");
   }
 
-  // Courbe des KPI, par jour de prise du call.
+  // Courbes des KPI, par jour de prise du call : une par section, avec « Comparer avec » pour reperer des correlations.
   const metriquesCourbe = {
     bookes: { libelleCourt: "Calls bookés", format: nombre },
+    mesurables: { libelleCourt: "Calls à traiter", format: nombre },
     preq: { libelleCourt: "Calls préqualifiés", format: nombre },
     tTrait: { libelleCourt: "% de traitement", format: pourcent, decimal: true },
     jamais: { libelleCourt: "Calls jamais appelés", format: nombre },
     delaiMedian: { libelleCourt: "Délai médian de préqualif", format: duree, decimal: true },
     pct10: { libelleCourt: `Préqualifiés en moins de ${PREQUALIF_DELAI_MIN} min`, format: pourcent, decimal: true },
+    apres1h: { libelleCourt: "Préqualifiés après 1 h", format: nombre },
     tShowPreq: { libelleCourt: "Show-up des préqualifiés", format: pourcent, decimal: true },
+    tShowNon: { libelleCourt: "Show-up des non préqualifiés", format: pourcent, decimal: true },
     tAnnulPreq: { libelleCourt: "Annulation des préqualifiés", format: pourcent, decimal: true },
+    tAnnulNon: { libelleCourt: "Annulation des non préqualifiés", format: pourcent, decimal: true },
     presents: { libelleCourt: "Calls présents préqualifiés", format: nombre },
     ventes: { libelleCourt: "Ventes", format: nombre },
     tVente: { libelleCourt: "Taux de closing (préqualifiés)", format: pourcent, decimal: true },
+    ca: { libelleCourt: "CA contracté", format: euros },
     encaisse: { libelleCourt: "CA encaissé", format: euros },
   };
-  courbeKpiPage("kpi-prequalif", {
-    defaut: "tTrait",
-    groupes: [
-      ["Travail", ["bookes", "preq", "tTrait", "jamais"]],
-      ["Réactivité", ["delaiMedian", "pct10"]],
-      ["Impact", ["tShowPreq", "tAnnulPreq"]],
-      ["Cycle de vente", ["presents", "ventes", "tVente", "encaisse"]],
-    ],
-    metriques: metriquesCourbe,
-    jours: periode.map((c) => c.jourPris),
-    calcul: (cle, b) => {
-      const g = agreger(periode.filter((c) => dansBloc(c.jourPris, b)));
-      const v = ventesDe((j) => dansBloc(j, b)); // ventes datées à la signature, comme la page Closing
-      switch (cle) {
-        case "bookes": return g.bookes;
-        case "preq": return g.preq;
-        case "tTrait": return g.mesurables ? ratio(g.traites, g.mesurables) : null;
-        case "jamais": return g.jamais;
-        case "delaiMedian": return g.delais.length ? mediane(g.delais) : null;
-        case "pct10": return g.delais.length ? ratio(g.sous10, g.delais.length) : null;
-        case "tShowPreq": return g.sp.conclus ? ratio(g.sp.presents, g.sp.conclus) : null;
-        case "tAnnulPreq": return g.sp.n ? ratio(g.sp.annules, g.sp.n) : null;
-        case "presents": return g.presents;
-        case "ventes": return v.n;
-        case "tVente": return g.presents ? ratio(v.n, g.presents) : null;
-        case "encaisse": return v.encaisse;
-        default: return null;
-      }
-    },
-  });
+  const calculCourbe = (cle, b) => {
+    const g = agreger(periode.filter((c) => dansBloc(c.jourPris, b)));
+    const v = ventesDe((j) => dansBloc(j, b)); // ventes datées à la signature, comme la page Closing
+    switch (cle) {
+      case "bookes": return g.bookes;
+      case "mesurables": return g.mesurables;
+      case "preq": return g.preq;
+      case "tTrait": return g.mesurables ? ratio(g.traites, g.mesurables) : null;
+      case "jamais": return g.jamais;
+      case "delaiMedian": return g.delais.length ? mediane(g.delais) : null;
+      case "pct10": return g.delais.length ? ratio(g.sous10, g.delais.length) : null;
+      case "apres1h": return g.delais.filter((x) => x > 60).length;
+      case "tShowPreq": return g.sp.conclus ? ratio(g.sp.presents, g.sp.conclus) : null;
+      case "tShowNon": return g.sn.conclus ? ratio(g.sn.presents, g.sn.conclus) : null;
+      case "tAnnulPreq": return g.sp.n ? ratio(g.sp.annules, g.sp.n) : null;
+      case "tAnnulNon": return g.sn.n ? ratio(g.sn.annules, g.sn.n) : null;
+      case "presents": return g.presents;
+      case "ventes": return v.n;
+      case "tVente": return g.presents ? ratio(v.n, g.presents) : null;
+      case "ca": return v.ca;
+      case "encaisse": return v.encaisse;
+      default: return null;
+    }
+  };
+  const graphePreq = (k, defaut, groupes) =>
+    courbeKpiPage(`kpi-prequalif-${k}`, {
+      defaut,
+      groupes,
+      comparer: true,
+      metriques: Object.fromEntries(groupes.flatMap(([, ks]) => ks).map((c) => [c, metriquesCourbe[c]])),
+      jours: periode.map((c) => c.jourPris),
+      calcul: calculCourbe,
+    });
+  graphePreq("travail", "tTrait", [["Travail du préqualif", ["bookes", "mesurables", "preq", "tTrait", "jamais"]]]);
+  graphePreq("rea", "delaiMedian", [["Réactivité", ["delaiMedian", "pct10", "apres1h"]]]);
+  graphePreq("impact", "tShowPreq", [["Impact", ["tShowPreq", "tShowNon", "tAnnulPreq", "tAnnulNon"]]]);
+  graphePreq("cycle", "encaisse", [["Résultats", ["presents", "ventes", "tVente", "ca", "encaisse"]]]);
 
   entonnoir(
     "prequalif-entonnoir",
