@@ -2021,3 +2021,7 @@ tr.total td {
   #outbound-camemberts > * { grid-column: span 3; }
   #outbound-camemberts > *:nth-child(-n+3) { grid-column: span 2; }
 }
+
+/* Closing : tableaux origine / remplissage */
+#closing-origine, #closing-remplissage-closers { overflow-x: auto; }
+#closing-remplissage-closers .st-barre { margin-top: 4px; min-width: 64px; }
