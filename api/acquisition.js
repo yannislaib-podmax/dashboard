@@ -373,13 +373,13 @@ function recalculerParClient(callsBooked, leads, contrats, paiements = [], conta
     // call), pour que la depense, les clients, les ventes et le CA d'une meme periode soient comparables.
     // Sans date de signature, on garde le jour du call.
     const jourClient = d0 ? d0.slice(0, 10) : ligneLead.jour;
-    const produitClient = produitDesContrats(premier, produitDesContrats(mesContrats, ligneLead.produit));
-    const idLigne = cleLigne(jourClient, ligneLead.canal, produitClient);
     // 1er achat = TOUS les contrats du jour du 1er contrat, abonnement Media Buying
     // pris en option compris (decision 2026-10-20) : sa 1re mensualite est du CA
     // d'acquisition, les mensualites suivantes ne comptent que dans la LTV
     // (encaisseTous).
     const premier = duJour;
+    const produitClient = produitDesContrats(premier, produitDesContrats(mesContrats, ligneLead.produit));
+    const idLigne = cleLigne(jourClient, ligneLead.canal, produitClient);
 
     // Type et rang du call qui a donne la vente (pour les toggles Closing / Rattrapage et R1 / R2+) :
     // call lie a l'un des contrats du 1er jour, sinon a un contrat du client, sinon un call du lead ; par defaut Closing R1.
