@@ -4395,9 +4395,13 @@ const callDuMode = (c) => {
   return SALES_MODE === "rattrapage" ? n === "rattrapage" : SALES_MODE === "tous" ? n !== null : n === "closing";
 };
 // Closing : calls du mode choisi de CALL BOOKED, filtrés période + closer actif + barre.
+// Closers actifs (decision 2026-12-15) : la page Closing ne montre qu'eux (filtre, camemberts, tableaux, KPI). Un call sans
+// closer assigne reste compte dans les totaux. Setting / Prequalif ne sont pas concernes (ils lisent les memes lignes autrement).
+const CLOSERS_ACTIFS = ["peline yilmaz", "fabrice wamba", "hugo jaillard", "hugo roussel"];
+const closerActif = (c) => !c.closer || CLOSERS_ACTIFS.includes(String(c.closer).trim().toLowerCase());
 const salesCallsClosing = () =>
   SALES_CLOSING_ROWS.filter(
-    (c) => callDuMode(c) && dansPeriode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
+    (c) => closerActif(c) && callDuMode(c) && dansPeriode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
   );
 
 function salesToggleHtml(noms, actif, attribut) {
@@ -4904,7 +4908,7 @@ function salesCallsClosingPrecedentes() {
   if (!plage) return null;
   const [a, b] = plage;
   return SALES_CLOSING_ROWS.filter(
-    (c) => callDuMode(c) && c.jour && c.jour >= a && c.jour <= b && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
+    (c) => closerActif(c) && callDuMode(c) && c.jour && c.jour >= a && c.jour <= b && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
   );
 }
 
@@ -5112,7 +5116,7 @@ function vueSalesClosing() {
   const cible = document.getElementById("vue-sales-closing");
   if (!cible) return;
 
-  const closers = [...new Set(SALES_CLOSING_ROWS.filter((c) => callDuMode(c) && c.closer).map((c) => c.closer))].sort();
+  const closers = [...new Set(SALES_CLOSING_ROWS.filter((c) => closerActif(c) && callDuMode(c) && c.closer).map((c) => c.closer))].sort();
   brancherSalesToggle(
     "sales-closing-filtre",
     closers,
@@ -5230,7 +5234,7 @@ function vueSalesClosing() {
 
   // À traiter : toutes dates confondues (closer + rang suivent les toggles).
   const closingsTous = SALES_CLOSING_ROWS.filter(
-    (c) => callDuMode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) && rangAccepte(SALES_CLOSING_RANG, c)
+    (c) => closerActif(c) && callDuMode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) && rangAccepte(SALES_CLOSING_RANG, c)
   );
   const aVenirClosing = closingsTous.filter((c) => c.statut === "Confirmé" && c.jour && c.jour >= AUJOURDHUI);
   const passesSansStatutClosing = closingsTous.filter((c) => c.statut === "Confirmé" && c.jour && c.jour < AUJOURDHUI);
@@ -5245,6 +5249,7 @@ function vueSalesClosing() {
   // ---------- 3 · Ce que ça a rapporté ----------
   const caMode = somme(calls, "montant");
   const tousTypes = (c) =>
+    closerActif(c) &&
     (c.typeAppel === "Closing" || c.rattrapage === true || c.viaSetting === true) &&
     parFiltresBarre(c) &&
     (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) &&
