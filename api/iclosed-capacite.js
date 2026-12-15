@@ -50,6 +50,22 @@ export default async function handler(req, res) {
     const sortie = { ok: true };
     const aujourdhui = new Date().toISOString().slice(0, 10);
 
+    // 0. Événements : durée de chaque call (convertit les créneaux de départ en capacité réelle en calls).
+    const ev = await appel(cle, "GET", "/v1/events?limit=100&page=0");
+    const evListe = (ev.json && Array.isArray(ev.json.data) && ev.json.data) || [];
+    sortie.listeEvenements = ev.ok
+      ? evListe.map((e) => ({
+          id: e.id,
+          nom: e.name || null,
+          linkPrefix: e.linkPrefix,
+          type: e.eventType || null,
+          duree: e.duration != null ? `${e.duration} ${String(e.durationUnit || "").toLowerCase()}` : null,
+          statut: e.status || null,
+          proprietaire: e.userId || null,
+          fenetreJours: e.dateRangeDays != null ? e.dateRangeDays : null,
+        }))
+      : { statut: ev.statut, reponse: ev.json };
+
     // 1. Utilisateurs (identifier Peline, Hugo, Fabrice).
     const u = await appel(cle, "GET", "/v1/users");
     const listeBrute = (u.json && (u.json.data && (u.json.data.users || u.json.data))) || [];
