@@ -2044,3 +2044,9 @@ tr.total td {
   #sales-closing-camemberts > * { grid-column: span 3; }
   #sales-closing-camemberts > *:nth-child(-n+3) { grid-column: span 2; }
 }
+
+/* Comparaison de KPI sous le selecteur de l'Evolution des KPI */
+.kpi-comparer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0 14px; }
+.kpi-comparer-lib { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--txt3); }
+.kpi-comparer .toggle-granularite { flex-wrap: wrap; }
+.kpi-comparer-note { flex-basis: 100%; font-size: 12px; color: var(--txt3); }

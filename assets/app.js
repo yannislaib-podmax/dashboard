@@ -1468,20 +1468,69 @@ function menusCategoriesKpi(zoneId, groupes, metriques, actif, onChoix) {
 const COURBES_KPI = {};
 function courbeKpiPage(id, cfg) {
   if (!document.getElementById(`${id}-courbe`)) return;
-  const st = (COURBES_KPI[id] = COURBES_KPI[id] || { metrique: cfg.defaut, granul: cfg.granulDefaut || "semaine" });
+  const st = (COURBES_KPI[id] = COURBES_KPI[id] || { metrique: cfg.defaut, granul: cfg.granulDefaut || "semaine", compare: [] });
   st.cfg = cfg;
+  if (!st.compare) st.compare = [];
   if (!cfg.metriques[st.metrique]) st.metrique = cfg.defaut;
+  st.compare = st.compare.filter((k) => k !== st.metrique && cfg.metriques[k]);
   menusCategoriesKpi(`${id}-courbe-metrique`, cfg.groupes, cfg.metriques, st.metrique, (v) => {
     st.metrique = v;
     courbeKpiPage(id, st.cfg);
   });
+  // Comparaison (opt-in : cfg.comparer) : on ajoute d'autres KPI de la section sur le meme graphique pour reperer des correlations.
+  let zoneCompare = null;
+  if (cfg.comparer) {
+    zoneCompare = document.getElementById(`${id}-courbe-comparer`);
+    if (!zoneCompare) {
+      zoneCompare = document.createElement("div");
+      zoneCompare.id = `${id}-courbe-comparer`;
+      zoneCompare.className = "kpi-comparer";
+      document.getElementById(`${id}-courbe-metrique`).after(zoneCompare);
+    }
+    const autres = cfg.groupes.flatMap(([, k]) => k).filter((k) => k !== st.metrique);
+    zoneCompare.innerHTML =
+      autres.length === 0
+        ? ""
+        : `<span class="kpi-comparer-lib">Comparer avec</span><div class="toggle-granularite">${autres
+            .map((k) => `<button type="button" class="${st.compare.includes(k) ? "actif" : ""}" data-k="${k}">${cfg.metriques[k].libelleCourt}</button>`)
+            .join("")}</div>${st.compare.length ? `<span class="kpi-comparer-note">Chaque courbe est ramenée à 100 % de son maximum sur la période pour être comparable ; les valeurs réelles sont dans la bulle au survol.</span>` : ""}`;
+    zoneCompare.querySelectorAll("button").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-k");
+        st.compare = st.compare.includes(k) ? st.compare.filter((x) => x !== k) : [...st.compare, k];
+        courbeKpiPage(id, st.cfg);
+      })
+    );
+  }
   const def = cfg.metriques[st.metrique];
   const jours = [...new Set(cfg.jours.filter(Boolean))].sort();
+  const valide = (v) => (v === null || v === undefined || !isFinite(v) ? null : v);
+  const onGranul = (g) => {
+    st.granul = g;
+    courbeKpiPage(id, st.cfg);
+  };
+
+  if (st.compare.length) {
+    const blocs = decoupagePeriodesEtendu(jours, st.granul);
+    const cles = [st.metrique, ...st.compare];
+    const series = cles.map((k, i) => {
+      const brut = blocs.map((b) => valide(cfg.calcul(k, b)) ?? 0);
+      const max = Math.max(...brut, 0) || 1;
+      const fmt = cfg.metriques[k].format;
+      return { nom: cfg.metriques[k].libelleCourt, couleur: i === 0 ? "#C9A6FF" : PALETTE[(i + 1) % PALETTE.length], points: brut.map((v) => v / max), secondaires: brut.map((v) => fmt(v)) };
+    });
+    courbeMultiSeries(`${id}-courbe`, blocs, series, pourcent, st.granul, onGranul, {
+      granularites: ["jour", "semaine", "mois", "annee"],
+      plancherMax: 1,
+      axeExact: true,
+      bulleSecondaire: true,
+      sansMoyenne: true,
+    });
+    return;
+  }
+
   const tranches = decoupagePeriodesEtendu(jours, st.granul)
-    .map((b) => {
-      const v = cfg.calcul(st.metrique, b);
-      return { ...b, v: v === null || v === undefined || !isFinite(v) ? null : v };
-    })
+    .map((b) => ({ ...b, v: valide(cfg.calcul(st.metrique, b)) }))
     .filter((b) => b.v !== null);
   courbeMultiSeries(
     `${id}-courbe`,
@@ -1494,20 +1543,14 @@ function courbeKpiPage(id, cfg) {
         series.push({
           nom: cfg.metriques[comp].libelleCourt,
           couleur: "#E619B0",
-          points: tranches.map((b) => {
-            const v = cfg.calcul(comp, b);
-            return v === null || v === undefined || !isFinite(v) ? 0 : v;
-          }),
+          points: tranches.map((b) => valide(cfg.calcul(comp, b)) ?? 0),
         });
       }
       return series;
     })(),
     def.format,
     st.granul,
-    (g) => {
-      st.granul = g;
-      courbeKpiPage(id, st.cfg);
-    },
+    onGranul,
     { granularites: ["jour", "semaine", "mois", "annee"], plancherMax: def.decimal ? 0.0001 : 1, axeExact: !!def.decimal, points: !!cfg.points }
   );
 }
@@ -4564,7 +4607,7 @@ function courbeMultiSeries(cibleId, blocs, series, format, granulariteActuelle, 
       return acc;
     }, [])
     .map(({ s, yPlace }) => {
-      const dernierSecondaire = s.secondaires ? s.secondaires[s.secondaires.length - 1] : null;
+      const dernierSecondaire = s.secondaires && !options.bulleSecondaire ? s.secondaires[s.secondaires.length - 1] : null;
       return `<text x="${(x(blocs.length - 1) + 10).toFixed(1)}" y="${yPlace.toFixed(1)}" class="courbe-label" fill="${s.couleur}" dominant-baseline="middle"><title>${s.nom}</title>${tronqueLabel(s.nom)}${dernierSecondaire ? ` (${dernierSecondaire})` : ""}</text>`;
     })
     .join("");
@@ -4582,7 +4625,7 @@ function courbeMultiSeries(cibleId, blocs, series, format, granulariteActuelle, 
   const ligneMoyenne = `<line x1="${M_GAUCHE}" x2="${L - M_DROITE}" y1="${yMoy.toFixed(1)}" y2="${yMoy.toFixed(1)}" stroke="${COULEUR_MOYENNE}" stroke-width="1.75" stroke-dasharray="6 5" class="courbe-moyenne" />
       <text x="${M_GAUCHE + 6}" y="${(yMoy - 6).toFixed(1)}" class="courbe-label" fill="${COULEUR_MOYENNE}">Moy. ${format(moyenne)}</text>`;
 
-  const legende = `<div class="legende-graph">${series.map((s) => `<span><i style="background:${s.couleur}"></i>${s.nom}</span>`).join("")}<span><i class="legende-moyenne"></i>Moyenne</span></div>`;
+  const legende = `<div class="legende-graph">${series.map((s) => `<span><i style="background:${s.couleur}"></i>${s.nom}</span>`).join("")}${options.sansMoyenne ? "" : '<span><i class="legende-moyenne"></i>Moyenne</span>'}</div>`;
 
   cible.innerHTML = `
     ${toggleGranulariteCourbeHtml(granulariteActuelle, options.granularites)}
@@ -4592,7 +4635,7 @@ function courbeMultiSeries(cibleId, blocs, series, format, granulariteActuelle, 
       ${grille}
       ${aires}
       ${lignesSvg}
-      ${ligneMoyenne}
+      ${options.sansMoyenne ? "" : ligneMoyenne}
       <line class="courbe-curseur-ligne" x1="${x(0)}" x2="${x(0)}" y1="${M_HAUT}" y2="${M_HAUT + hauteurUtile}" opacity="0"></line>
       ${pointsCurseur}
       <rect class="courbe-survol" x="${M_GAUCHE}" y="${M_HAUT}" width="${largeurUtile}" height="${hauteurUtile}" fill="transparent"></rect>
@@ -4640,7 +4683,7 @@ function courbeMultiSeries(cibleId, blocs, series, format, granulariteActuelle, 
     const lignesBulle = series
       .map((s, i) => ({ s, v: s.points[index], secondaire: s.secondaires ? s.secondaires[index] : null }))
       .sort((a, b) => b.v - a.v)
-      .map(({ s, v, secondaire }) => `<span><i style="background:${s.couleur}"></i>${s.nom}<b>${format(v)}${secondaire ? ` · ${secondaire}` : ""}</b></span>`)
+      .map(({ s, v, secondaire }) => `<span><i style="background:${s.couleur}"></i>${s.nom}<b>${options.bulleSecondaire && secondaire ? secondaire : `${format(v)}${secondaire ? ` · ${secondaire}` : ""}`}</b></span>`)
       .join("");
 
     series.forEach((s, i) => {
@@ -5361,11 +5404,11 @@ function vueSalesClosing() {
   const CLES_REMPLISSAGE = ["agenda", "reel"];
   const remplFiltre = remplPeriode.filter((c) => SALES_CLOSER === "tout" || c.closer === SALES_CLOSER);
   // Un graphique par section, avec uniquement les KPI des cartes de cette section (aucun doublon d'une section a l'autre).
-  const graphe = (id, defaut, groupes, jours, calcul, compagnons) =>
-    courbeKpiPage(id, { defaut, groupes, metriques: Object.fromEntries(groupes.flatMap(([, k]) => k).map((k) => [k, MET[k]])), jours, calcul, compagnons });
+  const graphe = (id, defaut, groupes, jours, calcul) =>
+    courbeKpiPage(id, { defaut, groupes, metriques: Object.fromEntries(groupes.flatMap(([, k]) => k).map((k) => [k, MET[k]])), jours, calcul, comparer: true });
   const calculCalls = (cle, bl) => statsClosingPlus(calls.filter((c) => dansBloc(c.jour, bl)))[cle];
   const joursCalls = calls.map((c) => c.jour);
-  graphe("kpi-closing-resultat", "encaisse", [["Volumes", ["rdv", "conclus", "honores"]], ["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]]], joursCalls, calculCalls, { encaisse: "ca" });
+  graphe("kpi-closing-resultat", "encaisse", [["Volumes", ["rdv", "conclus", "honores"]], ["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]]], joursCalls, calculCalls);
   graphe("kpi-closing-perte", "closing", [["Taux", ["annulation", "show", "closing", "presenceGlobale", "perfFunnel"]]], joursCalls, calculCalls);
   graphe("kpi-closing-rapporte", "collecte", [["Collecte et panier", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls);
   graphe("kpi-closing-remplissage", "agenda", [["Remplissage", CLES_REMPLISSAGE]], remplFiltre.map((c) => c.jour), (cle, bl) => remplissageClosing(remplFiltre.filter((c) => dansBloc(c.jour, bl)))[cle]);
