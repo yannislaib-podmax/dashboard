@@ -5102,8 +5102,6 @@ function vueSalesClosing() {
   const parNature = [calls.filter((c) => natureCall(c) === "closing"), calls.filter((c) => natureCall(c) === "rattrapage")].map((l) => salesStatsCallsClosing(l));
   const NOMS_NATURE = ["Closing", "Rattrapage"];
   const repart = (cle, format = nombre) => parNature.map((p, i) => `<b>${format(p[cle])}</b> ${NOMS_NATURE[i]}`).join("<br>");
-  const viaSetter = salesStatsCallsClosing(calls.filter((c) => origineCall(c) === "setter"));
-  const ligneSetter = (cle, format = nombre) => `<br><span style="opacity:.65;font-size:.85em">dont <b>${format(viaSetter[cle])}</b> via setter</span>`;
   const typeCall = SALES_MODE === "rattrapage" ? "Rattrapage" : "Closing";
   // Detail Closing / Rattrapage sous chaque taux (mode « Tous » uniquement), en une ligne.
   const parNatureP = [calls.filter((c) => natureCall(c) === "closing"), calls.filter((c) => natureCall(c) === "rattrapage")].map((l) => statsClosingPlus(l));
@@ -5113,23 +5111,23 @@ function vueSalesClosing() {
     carte(
       "RDV prévus",
       nombre(rdv),
-      (modeTous ? repart("rdv") : `calls ${typeCall} dont le RDV tombe dans la période${suffixeRang}`) + ligneSetter("rdv"),
+      (modeTous ? repart("rdv") : `calls ${typeCall} dont le RDV tombe dans la période${suffixeRang}`),
       sPrec ? ecartDe(rdv, sPrec.rdv, "salesRdv") : null,
       REF.rdv
     ),
-    carte("RDV conclus", nombre(conclus), (modeTous ? repart("conclus") : "Honoré ou No-show (hors RDV encore à venir)") + ligneSetter("conclus"), sPrec ? ecartDe(conclus, sPrec.conclus, "salesConclus") : null, REF.rdv),
-    carte("RDV honorés", nombre(honores), (modeTous ? repart("honores") : `calls ${typeCall} réellement tenus`) + ligneSetter("honores"), sPrec ? ecartDe(honores, sPrec.honores, "salesHonores") : null, REF.rdv),
+    carte("RDV conclus", nombre(conclus), (modeTous ? repart("conclus") : "Honoré ou No-show (hors RDV encore à venir)"), sPrec ? ecartDe(conclus, sPrec.conclus, "salesConclus") : null, REF.rdv),
+    carte("RDV honorés", nombre(honores), (modeTous ? repart("honores") : `calls ${typeCall} réellement tenus`), sPrec ? ecartDe(honores, sPrec.honores, "salesHonores") : null, REF.rdv),
     carte(
       "Ventes",
       nombre(ventes),
-      (modeTous ? repart("ventes") : honores ? `sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}` : "aucun call honoré") + ligneSetter("ventes") + `<br>${sousChiffre("Signatures", nombre(s.signatures))}`,
+      (modeTous ? repart("ventes") : honores ? `sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}` : "aucun call honoré") + `<br>${sousChiffre("Signatures", nombre(s.signatures))}`,
       sPrec ? ecartDe(ventes, sPrec.ventes, "salesVentes") : null,
       REF.signature
     ),
     carte(
       "CA encaissé",
       euros(s.encaisse),
-      [sousChiffre("Contracté", euros(ca)), modeTous ? repart("encaisse", euros) : ventes ? `${nombre(ventes)} vente${ventes > 1 ? "s" : ""}` : "aucune vente"].join("<br>") + ligneSetter("encaisse", euros),
+      [sousChiffre("Contracté", euros(ca)), modeTous ? repart("encaisse", euros) : ventes ? `${nombre(ventes)} vente${ventes > 1 ? "s" : ""}` : "aucune vente"].join("<br>"),
       sPrec ? ecartDe(s.encaisse, sPrec.encaisse, "salesCa") : null,
       REF.signature
     ),
