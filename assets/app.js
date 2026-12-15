@@ -4339,6 +4339,7 @@ function construireLignesClosing(calls, ventes) {
   const activite = calls.map((c) => ({ ...c, venteCall: c.vente, vente: 0, montant: 0, encaisse: 0, cycleRdv: null, cycleLead: null }));
   return activite.concat(ventes);
 }
+let SALES_SOLDES_DETAIL = []; // un contrat par ligne : qui doit encaisser combien (liste nominative)
 let SALES_SOLDES = {}; // reste à encaisser par closer (stock, indépendant de la période)
 let SALES_CLOSER = "tout";
 // Périmètre de rang R pour les métriques de PERFORMANCE de Closing (taux,
@@ -5146,7 +5147,7 @@ function vueSalesClosing() {
     actuel !== null && precedent !== null ? ecartPoints(actuel, precedent, baisseEstBonne) : null;
   const pts = (cle, baisseEstBonne) => (s[cle] !== null && sPrec && sPrec[cle] !== null ? ecartPoints(s[cle], sPrec[cle], baisseEstBonne) : null);
 
-  // ---------- 1 · Où en est-on ? ----------
+  // ---------- Outils communs ----------
   const modeTous = SALES_MODE === "tous";
   const parNature = [calls.filter((c) => natureCall(c) === "closing"), calls.filter((c) => natureCall(c) === "rattrapage")].map((l) => salesStatsCallsClosing(l));
   const NOMS_NATURE = ["Closing", "Rattrapage"];
@@ -5156,47 +5157,92 @@ function vueSalesClosing() {
   const parNatureP = [calls.filter((c) => natureCall(c) === "closing"), calls.filter((c) => natureCall(c) === "rattrapage")].map((l) => statsClosingPlus(l));
   const repartTaux = (cle, format) =>
     modeTous ? `<br><span style="opacity:.8;font-size:.85em">${parNatureP.map((p, i) => `<b>${p[cle] === null || p[cle] === undefined ? "—" : format(p[cle])}</b> ${NOMS_NATURE[i]}`).join(" · ")}</span>` : "";
-  document.getElementById("closing-resultat").innerHTML = [
-    carte(
-      "RDV prévus",
-      nombre(rdv),
-      (modeTous ? repart("rdv") : `calls ${typeCall} dont le RDV tombe dans la période${suffixeRang}`),
-      sPrec ? ecartDe(rdv, sPrec.rdv, "salesRdv") : null,
-      REF.rdv
-    ),
-    carte("RDV conclus", nombre(conclus), (modeTous ? repart("conclus") : "Honoré ou No-show (hors RDV encore à venir)"), sPrec ? ecartDe(conclus, sPrec.conclus, "salesConclus") : null, REF.rdv),
-    carte("RDV honorés", nombre(honores), (modeTous ? repart("honores") : `calls ${typeCall} réellement tenus`), sPrec ? ecartDe(honores, sPrec.honores, "salesHonores") : null, REF.rdv),
+  const nomActif = (n) => CLOSERS_ACTIFS.includes(String(n || "").trim().toLowerCase());
+  const duCloser = (nom) => SALES_CLOSER === "tout" || nom === SALES_CLOSER;
+  const escHtml = (t) => String(t ?? "").replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+  const clientDe = (id) => escHtml(String(id || "").replace(/^[A-Z]+-\d{4}-\d{3,4}-/, "").replace(/-C\d+$/, "").replace(/-/g, " ").trim() || "Client");
+  const joursDepuis = (j) => Math.max(0, Math.round((Date.parse(AUJOURDHUI) - Date.parse(j)) / 86400000));
+  // Une ligne de liste (meme habillage que les lignes « poids » de la page Setting) : libelle, barre, valeur.
+  const ligneListe = (lib, sous, part, val, sousVal) =>
+    `<div class="st-poids-ligne"><div class="st-poids-lib">${lib}<small>${sous}</small></div><div class="st-barre"><i style="width:${part > 0 ? Math.max(2, Math.min(100, part * 100)) : 0}%"></i></div><div class="st-poids-val">${val}<small>${sousVal}</small></div></div>`;
+  const listeOuVide = (lignes, vide, max = 12) =>
+    lignes.length ? lignes.slice(0, max).join("") + (lignes.length > max ? `<div class="st-note">+ ${nombre(lignes.length - max)} autre${lignes.length - max > 1 ? "s" : ""}</div>` : "") : `<div class="st-note">${vide}</div>`;
+
+  // ---------- 1 · Ce que l'équipe a rapporté ----------
+  // Part de la sales team : encaissé des ventes closées (tous types, tous rangs) sur l'encaissé net de TOUS les contrats
+  // signés sur la même période (ventes directes, renouvellements, abonnements compris, chiffre de la page Direction).
+  const partSales = (() => {
+    const duPerimetre = (c) => closerActif(c) && (c.typeAppel === "Closing" || c.rattrapage === true || c.viaSetting === true) && parFiltresBarre(c) && duCloser(c.closer);
+    const num = somme(SALES_CLOSING_ROWS.filter((c) => duPerimetre(c) && dansPeriode(c)), "encaisse");
+    const den = somme(contratsDirectionFiltres(), "caNet");
+    let partPrec = null;
+    if (plagePrec) {
+      const [pa, pb] = plagePrec;
+      const numP = somme(SALES_CLOSING_ROWS.filter((c) => duPerimetre(c) && c.jour && c.jour >= pa && c.jour <= pb), "encaisse");
+      const denP = somme(contratsDirectionDansPlage(pa, pb), "caNet");
+      partPrec = denP > 0 ? numP / denP : null;
+    }
+    return { num, den, part: den > 0 ? num / den : null, partPrec };
+  })();
+  const lignesSolde = Object.entries(SALES_SOLDES).filter(([nom]) => nomActif(nom) && duCloser(nom));
+  const resteTotal = lignesSolde.reduce((t, [, v]) => t + v.reste, 0);
+  const resteNb = lignesSolde.reduce((t, [, v]) => t + v.nb, 0);
+  document.getElementById("closing-argent").innerHTML = [
     carte(
       "Ventes",
       nombre(ventes),
-      (modeTous ? repart("ventes") : honores ? `sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}` : "aucun call honoré") + `<br>${sousChiffre("Signatures", nombre(s.signatures))}`,
+      repart("ventes") + `<br>${sousChiffre("Signatures", nombre(s.signatures))}`,
       sPrec ? ecartDe(ventes, sPrec.ventes, "salesVentes") : null,
       REF.signature
     ),
     carte(
       "CA encaissé",
       euros(s.encaisse),
-      [sousChiffre("Contracté", euros(ca)), modeTous ? repart("encaisse", euros) : ventes ? `${nombre(ventes)} vente${ventes > 1 ? "s" : ""}` : "aucune vente"].join("<br>"),
+      [sousChiffre("Contracté", euros(ca)), repart("encaisse", euros)].join("<br>"),
       sPrec ? ecartDe(s.encaisse, sPrec.encaisse, "salesCa") : null,
       REF.signature
     ),
+    carte(
+      "Part de la sales team",
+      partSales.part === null ? "—" : pourcent(partSales.part),
+      partSales.den > 0
+        ? `${euros(partSales.num)} sur ${euros(partSales.den)} encaissés, tous contrats signés sur la période`
+        : "chiffre global indisponible",
+      partSales.part !== null && partSales.partPrec !== null ? ecartPart(partSales.part, partSales.partPrec) : null
+    ),
+  ].join("");
+  document.getElementById("closing-rapporte").innerHTML = [
+    carte(
+      "Taux de collecte",
+      s.collecte === null ? "—" : pourcent(s.collecte),
+      (ca ? `${euros(s.encaisse)} encaissés sur ${euros(ca)} contractés${suffixeRang}` : "aucune vente sur la période" + suffixeRang) + repartTaux("collecte", pourcent),
+      pts("collecte")
+    ),
+    carte(
+      "Reste à encaisser",
+      euros(resteTotal),
+      (resteNb ? `${nombre(resteNb)} contrat${resteNb > 1 ? "s" : ""} pas encore soldé${resteNb > 1 ? "s" : ""} · toutes périodes · détail en bas de page` : "tout est encaissé"),
+      null
+    ),
+    carte("Panier moyen", panier === null ? "—" : euros(panier), `par vente${suffixeRang}` + repartTaux("panier", euros), panier !== null && sPrec && sPrec.panier !== null ? ecartDe(panier, sPrec.panier, "salesPanier") : null),
+    carte(
+      "Cycle de vente moyen",
+      s.cycle === null ? "—" : jours1(s.cycle),
+      s.cycleN === 0
+        ? "aucune vente mesurable sur la période" + suffixeRang
+        : `médiane ${jours1(s.cycleMed)} · ${nombre(s.cycleN)} vente${s.cycleN > 1 ? "s" : ""} · du 1er RDV pris à la signature${suffixeRang}` + repartTaux("cycle", jours1),
+      s.cycle !== null && sPrec && sPrec.cycle !== null ? ecartDe(s.cycle, sPrec.cycle, "salesCycle") : null
+    ),
   ].join("");
 
-  // ---------- 2 · Où se perd-on ? ----------
-  entonnoir(
-    "sales-closing-entonnoir",
-    [
-      { nom: "RDV prévus", cle: "rdv" },
-      { nom: "RDV conclus", cle: "conclus" },
-      { nom: "RDV honorés", cle: "honores" },
-      { nom: "Ventes", cle: "ventes" },
-    ],
-    [rdv, conclus, honores, ventes],
-    null,
-    [null, rdv, conclus, honores],
-    null
-  );
-  const pg = s.presenceGlobale;
+  // ---------- 2 · Ce que les closers avaient à traiter ----------
+  document.getElementById("closing-volume").innerHTML = [
+    carte("RDV prévus", nombre(rdv), repart("rdv"), sPrec ? ecartDe(rdv, sPrec.rdv, "salesRdv") : null, REF.rdv),
+    carte("RDV conclus", nombre(conclus), repart("conclus"), sPrec ? ecartDe(conclus, sPrec.conclus, "salesConclus") : null, REF.rdv),
+    carte("RDV honorés", nombre(honores), repart("honores"), sPrec ? ecartDe(honores, sPrec.honores, "salesHonores") : null, REF.rdv),
+  ].join("");
+
+  // ---------- 3 · Ce qu'ils en ont fait ----------
   document.getElementById("closing-perte").innerHTML = [
     carte(
       "Taux d'annulation",
@@ -5217,6 +5263,7 @@ function vueSalesClosing() {
       pts("closing")
     ),
   ].join("");
+  const pg = s.presenceGlobale;
   document.getElementById("closing-perte-macro").innerHTML = [
     carte(
       "Taux de présence global",
@@ -5231,106 +5278,28 @@ function vueSalesClosing() {
       pts("perfFunnel")
     ),
   ].join("");
-
-  // À traiter : toutes dates confondues (closer + rang suivent les toggles).
-  const closingsTous = SALES_CLOSING_ROWS.filter(
-    (c) => closerActif(c) && callDuMode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) && rangAccepte(SALES_CLOSING_RANG, c)
+  entonnoir(
+    "sales-closing-entonnoir",
+    [
+      { nom: "RDV prévus", cle: "rdv" },
+      { nom: "RDV conclus", cle: "conclus" },
+      { nom: "RDV honorés", cle: "honores" },
+      { nom: "Ventes", cle: "ventes" },
+    ],
+    [rdv, conclus, honores, ventes],
+    null,
+    [null, rdv, conclus, honores],
+    null
   );
-  const aVenirClosing = closingsTous.filter((c) => c.statut === "Confirmé" && c.jour && c.jour >= AUJOURDHUI);
-  const passesSansStatutClosing = closingsTous.filter((c) => c.statut === "Confirmé" && c.jour && c.jour < AUJOURDHUI);
-  const conclusSansIssueClosing = closingsTous.filter((c) => c.conclu && !c.issue && !c.vente && !c.venteCall);
-  const prochainClosing = aVenirClosing.map((c) => c.jour).sort()[0];
-  document.getElementById("sales-closing-traiter").innerHTML = [
-    carte("Calls à venir", nombre(aVenirClosing.length), prochainClosing ? `prochain le ${jourCourt(prochainClosing)}` : "aucun à venir"),
-    carte("Passés sans statut final", nombre(passesSansStatutClosing.length), "restés « Confirmé » après la date"),
-    carte("Conclus sans issue", nombre(conclusSansIssueClosing.length), "honorés ou no-show sans outcome renseigné"),
-  ].join("");
 
-  // ---------- 3 · Ce que ça a rapporté ----------
-  const caMode = somme(calls, "montant");
-  const tousTypes = (c) =>
-    closerActif(c) &&
-    (c.typeAppel === "Closing" || c.rattrapage === true || c.viaSetting === true) &&
-    parFiltresBarre(c) &&
-    (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) &&
-    rangAccepte(SALES_CLOSING_RANG, c);
-  const caClosingEtRatt = somme(SALES_CLOSING_ROWS.filter((c) => tousTypes(c) && dansPeriode(c)), "montant");
-  const partModePrec = (() => {
-    if (!plagePrec) return null;
-    const [pa, pb] = plagePrec;
-    const liste = SALES_CLOSING_ROWS.filter((c) => tousTypes(c) && c.jour && c.jour >= pa && c.jour <= pb);
-    const total = somme(liste, "montant");
-    return total ? somme(liste.filter(callDuMode), "montant") / total : null;
-  })();
-  const blocRapporte = document.getElementById("closing-rapporte");
-  blocRapporte.className = `cartes cols-${SALES_MODE === "tous" ? 4 : 5}`;
-  blocRapporte.innerHTML = [
-    carte(
-      "Taux de collecte",
-      s.collecte === null ? "—" : pourcent(s.collecte),
-      ca ? `${euros(s.encaisse)} encaissés sur ${euros(ca)} contractés${suffixeRang}` : "aucune vente sur la période" + suffixeRang + repartTaux("collecte", pourcent),
-      pts("collecte")
-    ),
-    (() => {
-      const lignesSolde = Object.entries(SALES_SOLDES).filter(([nom]) => SALES_CLOSER === "tout" || nom === SALES_CLOSER);
-      const reste = lignesSolde.reduce((t, [, v]) => t + v.reste, 0);
-      const nb = lignesSolde.reduce((t, [, v]) => t + v.nb, 0);
-      const detail = lignesSolde.length > 1 ? "<br>" + lignesSolde.sort((a, b) => b[1].reste - a[1].reste).map(([nom, v]) => `<b>${euros(v.reste)}</b> ${nom}`).join("<br>") : "";
-      return carte(
-        "Reste à encaisser",
-        euros(reste),
-        (nb ? `${nombre(nb)} contrat${nb > 1 ? "s" : ""} pas encore soldé${nb > 1 ? "s" : ""} · toutes périodes` : "tout est encaissé") + detail,
-        null
-      );
-    })(),
-    carte("Panier moyen", panier === null ? "—" : euros(panier), `par vente${suffixeRang}` + repartTaux("panier", euros), panier !== null && sPrec && sPrec.panier !== null ? ecartDe(panier, sPrec.panier, "salesPanier") : null),
-    // En mode « Tous » la part vaudrait toujours 100 % : la carte n'apporte rien, on la masque.
-    SALES_MODE === "tous"
-      ? ""
-      : carte(
-          SALES_MODE === "rattrapage" ? "Part du CA — Rattrapage" : "Part du CA — Closing",
-          caClosingEtRatt ? pourcent(caMode / caClosingEtRatt) : "—",
-          caClosingEtRatt ? `${euros(caMode)} sur ${euros(caClosingEtRatt)} de CA Closing + Rattrapage${suffixeRang}` : "aucun CA sur la période" + suffixeRang,
-          caClosingEtRatt && partModePrec !== null ? ecartPart(caMode / caClosingEtRatt, partModePrec) : null
-        ),
-    carte(
-      "Cycle de vente moyen",
-      s.cycle === null ? "—" : jours1(s.cycle),
-      s.cycleN === 0
-        ? "aucune vente mesurable sur la période" + suffixeRang
-        : `médiane ${jours1(s.cycleMed)} · ${nombre(s.cycleN)} vente${s.cycleN > 1 ? "s" : ""} · du 1er RDV pris à la signature${suffixeRang}` + repartTaux("cycle", jours1),
-      s.cycle !== null && sPrec && sPrec.cycle !== null ? ecartDe(s.cycle, sPrec.cycle, "salesCycle") : null
-    ),
-  ].join("");
-
-  // ---------- 4 · D'où viennent les calls ? ----------
-  // Ignore le toggle de type (Closing / Rattrapage / Tous) : la question est justement de les comparer. Suit closer, barre et R1/Tous.
-  const ORIGINES = [
-    ["closing", "Closing direct"],
-    ["setter", "Via setter"],
-    ["rattrapage", "Rattrapage"],
-  ];
-  const callsOrigine = SALES_CLOSING_ROWS.filter(
-    (c) => closerActif(c) && origineCall(c) !== null && dansPeriode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) && rangAccepte(SALES_CLOSING_RANG, c)
-  );
-  const statsOrigine = ORIGINES.map(([cle, nom]) => [cle, nom, statsClosingPlus(callsOrigine.filter((c) => origineCall(c) === cle))]);
-  const totalEnc = somme(callsOrigine, "encaisse");
-  const ligneOrigine = (nom, st, total) =>
-    `<tr${total ? ' class="total"' : ""}><td>${nom}</td><td>${nombre(st.rdv)}</td><td>${nombre(st.honores)}</td><td>${st.show === null ? "—" : pourcent(st.show)}</td><td>${st.closing === null ? "—" : pourcent(st.closing)}</td><td>${euros(st.encaisse)}</td><td>${totalEnc ? pourcent(st.encaisse / totalEnc) : "—"}</td></tr>`;
-  document.getElementById("closing-origine").innerHTML =
-    `<table><thead><tr><th>Origine</th><th>RDV prévus</th><th>Honorés</th><th>Taux de show</th><th>Taux de closing</th><th>CA encaissé</th><th>Part du CA</th></tr></thead><tbody>` +
-    statsOrigine.map(([, nom, st]) => ligneOrigine(nom, st, false)).join("") +
-    ligneOrigine("Total", statsClosingPlus(callsOrigine), true) +
-    `</tbody></table>`;
-
-  // ---------- 5 · Remplissage des closers ----------
+  // ---------- 4 · Faut-il plus de closers ? ----------
   // Tous types de call, tous produits, tous rangs ; ni la barre de filtres ni les toggles type / rang ne s'appliquent.
-  // Seul le toggle closer restreint les cartes et le graphique ; le tableau montre toujours chaque closer.
+  // Seul le toggle closer restreint les cartes et le graphique ; les lignes montrent toujours chaque closer.
   const listeRemplissage = SALES_CLOSING_ROWS.filter((c) => closerActif(c) && natureCall(c) !== null && c.closer);
   const remplPeriode = listeRemplissage.filter((c) => dansPeriode(c));
-  const remplGlobal = remplissageClosing(remplPeriode.filter((c) => SALES_CLOSER === "tout" || c.closer === SALES_CLOSER));
+  const remplGlobal = remplissageClosing(remplPeriode.filter((c) => duCloser(c.closer)));
   const remplPrec = plagePrec
-    ? remplissageClosing(listeRemplissage.filter((c) => c.jour && c.jour >= plagePrec[0] && c.jour <= plagePrec[1] && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)))
+    ? remplissageClosing(listeRemplissage.filter((c) => c.jour && c.jour >= plagePrec[0] && c.jour <= plagePrec[1] && duCloser(c.closer)))
     : null;
   const ptsR = (cle) => (remplGlobal[cle] !== null && remplPrec && remplPrec[cle] !== null ? ecartPoints(remplGlobal[cle], remplPrec[cle]) : null);
   document.getElementById("closing-remplissage").innerHTML = [
@@ -5350,12 +5319,6 @@ function vueSalesClosing() {
         : "aucun jour passé sur la période",
       ptsR("reel")
     ),
-    carte(
-      "Taux de présence global",
-      remplGlobal.presenceGlobale === null ? "—" : pourcent(remplGlobal.presenceGlobale),
-      remplGlobal.passes ? `${nombre(remplGlobal.honores)} honorés sur ${nombre(remplGlobal.passes)} prévus passés · objectif ${pourcent(CLOSING_PRESENCE_CIBLE)}` : "aucun rendez-vous passé sur la période",
-      ptsR("presenceGlobale")
-    ),
   ].join("");
   // Lecture pour le recrutement : agenda sature = il manque de la capacite ; agenda tres vide = trop de closers pour le volume.
   const verdict =
@@ -5373,18 +5336,21 @@ function vueSalesClosing() {
   const lignesRempl = Object.entries(parCloserRempl)
     .map(([nom, liste]) => [nom, remplissageClosing(liste)])
     .sort((a, b) => b[1].prevus - a[1].prevus);
-  const barre = (v) => `<div class="st-barre"><i style="width:${v === null ? 0 : Math.min(100, v * 100)}%"></i></div>`;
   document.getElementById("closing-remplissage-closers").innerHTML = lignesRempl.length
-    ? `<table><thead><tr><th>Closer</th><th>Jours</th><th>Prévus</th><th>Annulés</th><th>Honorés</th><th>Agenda</th><th>Réel</th><th>Présence</th></tr></thead><tbody>` +
-      lignesRempl
-        .map(
-          ([nom, r]) =>
-            `<tr><td>${nom}</td><td>${nombre(r.jours)}</td><td>${nombre(r.prevus)}</td><td>${nombre(r.annules)}</td><td>${nombre(r.honores)}</td><td>${r.agenda === null ? "—" : pourcent(r.agenda)}${barre(r.agenda)}</td><td>${r.reel === null ? "—" : pourcent(r.reel)}${barre(r.reel)}</td><td>${r.presenceGlobale === null ? "—" : pourcent(r.presenceGlobale)}</td></tr>`
+    ? lignesRempl
+        .map(([nom, r]) =>
+          ligneListe(
+            escHtml(nom),
+            `${nombre(r.jours)} jour${r.jours > 1 ? "s" : ""} · ${nombre(r.prevus)} prévus · ${nombre(r.honores)} honorés`,
+            r.agenda || 0,
+            r.agenda === null ? "—" : pourcent(r.agenda),
+            `agenda · réel ${r.reel === null ? "—" : pourcent(r.reel)}`
+          )
         )
-        .join("") +
-      `</tbody></table>`
-    : "";
-  // ---------- Graphique d'évolution unique (toute la page) ----------
+        .join("")
+    : `<div class="st-note">Aucun call sur la période.</div>`;
+
+  // ---------- Graphiques d'évolution (un par section, uniquement les KPI de la section) ----------
   const MET = {
     rdv: { libelleCourt: "RDV prévus", format: nombre },
     conclus: { libelleCourt: "RDV conclus", format: nombre },
@@ -5404,17 +5370,15 @@ function vueSalesClosing() {
     agenda: { libelleCourt: "Remplissage de l'agenda", format: pourcent, decimal: true },
     reel: { libelleCourt: "Remplissage réel", format: pourcent, decimal: true },
   };
-  const CLES_REMPLISSAGE = ["agenda", "reel"];
-  const remplFiltre = remplPeriode.filter((c) => SALES_CLOSER === "tout" || c.closer === SALES_CLOSER);
-  // Un graphique par section, avec uniquement les KPI des cartes de cette section (aucun doublon d'une section a l'autre).
+  const remplFiltre = remplPeriode.filter((c) => duCloser(c.closer));
   const graphe = (id, defaut, groupes, jours, calcul) =>
     courbeKpiPage(id, { defaut, groupes, metriques: Object.fromEntries(groupes.flatMap(([, k]) => k).map((k) => [k, MET[k]])), jours, calcul, comparer: true });
   const calculCalls = (cle, bl) => statsClosingPlus(calls.filter((c) => dansBloc(c.jour, bl)))[cle];
   const joursCalls = calls.map((c) => c.jour);
-  graphe("kpi-closing-resultat", "encaisse", [["Volumes", ["rdv", "conclus", "honores"]], ["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-resultat", "encaisse", [["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]], ["Collecte, panier, cycle", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-volume", "rdv", [["Volumes", ["rdv", "conclus", "honores"]]], joursCalls, calculCalls);
   graphe("kpi-closing-perte", "closing", [["Taux", ["annulation", "show", "closing", "presenceGlobale", "perfFunnel"]]], joursCalls, calculCalls);
-  graphe("kpi-closing-rapporte", "collecte", [["Collecte et panier", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls);
-  graphe("kpi-closing-remplissage", "agenda", [["Remplissage", CLES_REMPLISSAGE]], remplFiltre.map((c) => c.jour), (cle, bl) => remplissageClosing(remplFiltre.filter((c) => dansBloc(c.jour, bl)))[cle]);
+  graphe("kpi-closing-remplissage", "agenda", [["Remplissage", ["agenda", "reel"]]], remplFiltre.map((c) => c.jour), (cle, bl) => remplissageClosing(remplFiltre.filter((c) => dansBloc(c.jour, bl)))[cle]);
 
   // ---------- 6 · Détail par closer ----------
   const parCloser = {};
@@ -5448,6 +5412,87 @@ function vueSalesClosing() {
     disque(`CA encaissé par closer${suffixeRang}`, partsCa, euros),
   ].join("");
   brancherSurvol(document.getElementById("sales-closing-camemberts"));
+
+  // ---------- 6 · Ce qu'il reste à traiter ----------
+  // Ce que les closers peuvent encore agir dessus (les no-shows relèvent des setters, pas d'ici). Toutes dates confondues,
+  // seul le toggle closer s'applique ; closers actifs uniquement.
+  const FENETRE_RELANCE = 30; // jours : au-delà, un lead honoré sans suite n'est plus « à relancer » mais perdu
+  const lignesEq = SALES_CLOSING_ROWS.filter((c) => closerActif(c) && natureCall(c) !== null);
+  const vrais = lignesEq.filter((c) => !c.venteSeule && c.jour);
+  // Calls à venir et outcomes à renseigner (call passé resté « Confirmé »).
+  const aVenirClosing = vrais.filter((c) => c.statut === "Confirmé" && c.jour >= AUJOURDHUI && duCloser(c.closer));
+  const sansOutcome = vrais
+    .filter((c) => c.statut === "Confirmé" && c.jour < AUJOURDHUI && duCloser(c.closer))
+    .sort((a, b) => a.jour.localeCompare(b.jour));
+  const prochainClosing = aVenirClosing.map((c) => c.jour).sort()[0];
+  // Leads à relancer : dernier call honoré du contact, sans contrat signé, sans nouveau call prévu, dans la fenêtre.
+  const contactsSignes = new Set(lignesEq.filter((c) => (c.vente > 0 || c.signature > 0) && c.contactId != null).map((c) => c.contactId));
+  const contactsAVenir = new Set(vrais.filter((c) => c.statut === "Confirmé" && c.jour >= AUJOURDHUI && c.contactId != null).map((c) => c.contactId));
+  const dernierHonore = new Map();
+  vrais
+    .filter((c) => c.present && c.jour <= AUJOURDHUI && c.contactId != null && duCloser(c.closer))
+    .forEach((c) => {
+      const p = dernierHonore.get(c.contactId);
+      if (!p || c.jour > p.jour) dernierHonore.set(c.contactId, c);
+    });
+  const aRelancer = [...dernierHonore.values()]
+    .filter((c) => !contactsSignes.has(c.contactId) && !contactsAVenir.has(c.contactId) && joursDepuis(c.jour) <= FENETRE_RELANCE)
+    .sort((a, b) => a.jour.localeCompare(b.jour));
+  const ageRel = aRelancer.map((c) => joursDepuis(c.jour));
+  const nbRel = [ageRel.filter((a) => a < 7).length, ageRel.filter((a) => a >= 7 && a <= 14).length, ageRel.filter((a) => a > 14).length];
+  // Contrats à encaisser : détail nominatif (le total est dans la section 1).
+  const aEncaisser = (SALES_SOLDES_DETAIL || []).filter((k) => nomActif(k.closer) && duCloser(k.closer)).sort((a, b) => b.reste - a.reste);
+  const resteMax = aEncaisser.length ? aEncaisser[0].reste : 0;
+
+  document.getElementById("sales-closing-traiter").innerHTML = [
+    carte("Calls à venir", nombre(aVenirClosing.length), prochainClosing ? `prochain le ${jourCourt(prochainClosing)}` : "aucun à venir"),
+    carte("Outcomes à renseigner", nombre(sansOutcome.length), "calls passés restés « Confirmé » : le closer doit saisir l'outcome"),
+    carte(
+      "Leads à relancer",
+      nombre(aRelancer.length),
+      aRelancer.length
+        ? `honorés sans vente ni nouveau call, ${FENETRE_RELANCE} derniers jours<br><b>${nbRel[0]}</b> de moins de 7 j · <b>${nbRel[1]}</b> de 7 à 14 j · <b>${nbRel[2]}</b> de plus de 14 j`
+        : `aucun lead honoré en attente sur ${FENETRE_RELANCE} jours`
+    ),
+    carte(
+      "Contrats à encaisser",
+      nombre(aEncaisser.length),
+      aEncaisser.length ? `${euros(aEncaisser.reduce((t, k) => t + k.reste, 0))} restant à récolter, toutes périodes` : "tout est encaissé"
+    ),
+  ].join("");
+
+  const elListe = (id, html) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  };
+  elListe(
+    "closing-liste-relance",
+    listeOuVide(
+      aRelancer.map((c) => {
+        const age = joursDepuis(c.jour);
+        return ligneListe(escHtml(c.prospect || "Prospect"), `${escHtml(c.closer || "Sans closer")} · call du ${jourCourt(c.jour)}`, age / FENETRE_RELANCE, `${nombre(age)} j`, "depuis le call");
+      }),
+      "Aucun lead à relancer."
+    )
+  );
+  elListe(
+    "closing-liste-outcomes",
+    listeOuVide(
+      sansOutcome.map((c) => {
+        const age = joursDepuis(c.jour);
+        return ligneListe(escHtml(c.prospect || "Prospect"), `${escHtml(c.closer || "Sans closer")} · RDV du ${jourCourt(c.jour)}`, Math.min(1, age / 30), `${nombre(age)} j`, "de retard");
+      }),
+      "Tous les outcomes sont renseignés."
+    )
+  );
+  elListe(
+    "closing-liste-encaisser",
+    listeOuVide(
+      aEncaisser.map((k) => ligneListe(clientDe(k.contrat), `${escHtml(k.closer)}${k.signature ? ` · signé le ${jourCourt(k.signature)}` : ""}`, resteMax ? k.reste / resteMax : 0, euros(k.reste), `sur ${euros(k.montant)} contractés`)),
+      "Rien à encaisser."
+    )
+  );
+
 
   brancherInfobulles(cible);
 
@@ -6630,6 +6675,7 @@ async function charger() {
         SALES_OPTINS = (donneesSales.aTraiterOptins || []).map(avecSource);
         SALES_NOSHOWS = (donneesSales.aTraiterNoShows || []).map(avecSource);
         SALES_SOLDES = donneesSales.soldes || {};
+        SALES_SOLDES_DETAIL = donneesSales.soldesDetail || [];
         vueSalesClosing();
         initSalesMode();
       }

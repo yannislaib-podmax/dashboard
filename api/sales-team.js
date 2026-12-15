@@ -71,6 +71,7 @@ const CHAMPS_CALL_BOOKED = {
   fldHub4Sw3d9ZiEzC: "conclu", // formule 0/1 (Honoré ou No-show)
   fldwA9cRx6qHqForP: "vente", // formule 0/1 (iClosed, plus utilisee : voir contrats)
   fldszCN4DEDuhjCzh: "contrats", // lien -> CONTRATS (ids), source unique des ventes et du CA
+  fld7x3h5tgCtHY8Lc: "prospect", // nom du prospect (listes nominatives : leads a relancer, outcomes a renseigner)
 };
 
 // Ventes et CA (decision 2026-10-05) : une seule source, les CONTRATS. Un call
@@ -80,6 +81,7 @@ const CHAMPS_CALL_BOOKED = {
 // abonnements compris (montant = 1er mois).
 const TABLE_CONTRATS = "tbl3SDo8VkXxXdzdA";
 const CHAMPS_CONTRATS = {
+  fldCzfvguNxkUzm83: "idContrat", // ex. PMA-2026-0046-NOM-PRENOM-SOCIETE-ADS-C1 : sert a nommer le client dans la liste « a encaisser »
   fldTBSFvLGbiZKter: "typeContrat", // Abonnement / Prestation
   fldz1nshv9SfQLn04: "montantTotal",
   fldlhedw3iJNyAITQ: "dateSignature",
@@ -308,6 +310,7 @@ export default async function handler(req, res) {
           // Le champ Setter n'est rempli que par les issues saisies par le setter lui-meme (SETTER-...).
           setter: c.setter || null,
           statut: c.statut,
+          prospect: c.prospect || null,
           issue: c.issue,
           motif: c.motif || null,
           rangR: c.rangR,
@@ -392,6 +395,7 @@ export default async function handler(req, res) {
       }
     }
     const soldes = {};
+    const soldesDetail = []; // un contrat par ligne : qui doit encaisser combien, depuis quand
     for (const k of contratsBrut) {
       const closer = closerDuContrat.get(k._id);
       if (!closer || k.statutContrat === "Annulé") continue;
@@ -400,6 +404,14 @@ export default async function handler(req, res) {
       soldes[closer] = soldes[closer] || { reste: 0, nb: 0 };
       soldes[closer].reste += reste;
       soldes[closer].nb += 1;
+      soldesDetail.push({
+        closer,
+        contrat: k.idContrat || null,
+        signature: String(k.dateSignature || "").slice(0, 10) || null,
+        montant: k.montantTotal || 0,
+        recu: k.montantRecu || 0,
+        reste,
+      });
     }
 
     // Compteurs par closer et global (meme grain que les ventes : groupe call -> contrats, date de signature).
@@ -487,6 +499,7 @@ export default async function handler(req, res) {
       aTraiterOptins,
       aTraiterNoShows,
       soldes,
+      soldesDetail,
       genereLe: new Date().toISOString(),
       nbLeads: leads.length,
       followUps,
