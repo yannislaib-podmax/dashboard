@@ -20,7 +20,7 @@
 
 <!-- ?v= à incrémenter à chaque modification des assets : sans ça, impossible de
      savoir si le navigateur sert la nouvelle version ou l'ancienne en cache. -->
-<link rel="stylesheet" href="/assets/style.css?v=76">
+<link rel="stylesheet" href="/assets/style.css?v=77">
 </head>
 <body>
 
@@ -349,20 +349,14 @@
     <div class="glass courbe-carte rv" id="kpi-closing-resultat-courbe"></div>
 
     <h3 class="sous-section">2 · Où se perd-on ?</h3>
-    <p class="sous-titre rv">Les taux de conversion de RDV prévu à vente. Annulation, présence global et performance funnel ne comptent que les rendez-vous passés ; le taux de show est honorés ÷ conclus ; la performance funnel est ventes ÷ RDV prévus passés.</p>
+    <p class="sous-titre rv">Les taux de conversion, du RDV prévu à la vente. Annulation, présence global et performance funnel ne comptent que les rendez-vous passés ; le taux de show est honorés ÷ conclus ; la performance funnel est ventes ÷ RDV prévus passés.</p>
     <div id="closing-perte" class="cartes cols-3"></div>
     <div id="closing-perte-macro" class="cartes cols-2 cartes-taux"></div>
     <div class="glass entonnoir rv" id="sales-closing-entonnoir"></div>
-    <h3 class="sous-titre-fort rv">À traiter</h3>
-    <p class="sous-titre rv">Toutes dates confondues : ce que le closer doit encore tenir ou clôturer.</p>
-    <div id="sales-closing-traiter" class="cartes cols-3"></div>
     <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
     <p class="sous-titre rv">L'évolution dans le temps des KPI des cartes de cette section, un à la fois.</p>
     <div class="kpi-select" id="kpi-closing-perte-courbe-metrique"></div>
     <div class="glass courbe-carte rv" id="kpi-closing-perte-courbe"></div>
-    <h3 class="sous-titre-fort rv">Relation R1 / R2</h3>
-    <p class="sous-titre rv">La part de R1 qui repart en relance, et comment présence, closing et annulation évoluent sur ce 2e call. Ignore le toggle R1 / Tous.</p>
-    <div class="glass r1r2 rv" id="sales-closing-r1r2"></div>
 
     <h3 class="sous-section">3 · L'équipe est-elle assez remplie ?</h3>
     <p class="sous-titre rv">Le volume de calls face à la capacité : agenda à 100 % = 8 calls prévus par jour et par closer, réel à 100 % = 6 calls honorés par jour et par closer, objectif de présence global 75 %. Tous types de call, produits et rangs ; seul le toggle closer s'applique.</p>
@@ -388,6 +382,10 @@
     <h3 class="sous-section">6 · Détail par closer</h3>
     <p class="sous-titre rv">Qui apporte quoi, par closer. Suit les toggles closer et R1 / Tous.</p>
     <div class="camemberts" id="sales-closing-camemberts"></div>
+
+    <h3 class="sous-section">7 · À traiter</h3>
+    <p class="sous-titre rv">Toutes dates confondues : ce que les closers doivent encore tenir ou clôturer.</p>
+    <div id="sales-closing-traiter" class="cartes cols-3"></div>
     </div>
   </section>
 
@@ -701,6 +699,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=289"></script>
+<script src="/assets/app.js?v=291"></script>
 </body>
 </html>

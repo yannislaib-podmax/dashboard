@@ -207,7 +207,10 @@ export default async function handler(req, res) {
 
     // Contrats lies a un call.
     const etendre = contratsAvecFreres(contratsBrut);
-    const liensContrats = (c) => etendre(String(c.contrats || "").split(", ").filter(Boolean));
+    // Contacts dont les ventes ne comptent pas dans la sales team (decision 2026-12-15) : vente conclue hors closers actifs.
+    // Terry Moubamba (5446883) : call d'origine Ryan Khelil, contrats portes par Ramzi. A retirer d'ici si la regle change.
+    const CONTACTS_HORS_SALES_TEAM = new Set([5446883]);
+    const liensContrats = (c) => (CONTACTS_HORS_SALES_TEAM.has(c.contactId) ? [] : etendre(String(c.contrats || "").split(", ").filter(Boolean)));
     // Regle 2026-12-08 : une VENTE = au moins un contrat du groupe avec du cash collecte (montantRecu > 0).
     const recuContrat = new Map(contratsBrut.map((k) => [k._id, k.montantRecu || 0]));
     const groupeEncaisse = (ids) => ids.some((id) => (recuContrat.get(id) || 0) > 0);
@@ -383,7 +386,7 @@ export default async function handler(req, res) {
     // chez le closer du premier call qui y est lié ; les contrats annulés sont exclus.
     const closerDuContrat = new Map();
     for (const c of callsBrut) {
-      if (!c.closer) continue;
+      if (!c.closer || CONTACTS_HORS_SALES_TEAM.has(c.contactId)) continue;
       for (const id of String(c.contrats || "").split(", ").filter(Boolean)) {
         if (!closerDuContrat.has(id)) closerDuContrat.set(id, c.closer);
       }

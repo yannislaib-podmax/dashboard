@@ -5317,8 +5317,6 @@ function vueSalesClosing() {
     statsOrigine.map(([, nom, st]) => ligneOrigine(nom, st, false)).join("") +
     ligneOrigine("Total", statsClosingPlus(callsOrigine), true) +
     `</tbody></table>`;
-  // Relation R1/R2 — ignore le toggle R1/Tous (compare les deux rangs entre eux).
-  salesGraphR1R2("sales-closing-r1r2", salesStatsR1R2(callsTousRangs));
 
   // ---------- 5 · Remplissage des closers ----------
   // Tous types de call, tous produits, tous rangs ; ni la barre de filtres ni les toggles type / rang ne s'appliquent.
