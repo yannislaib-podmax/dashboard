@@ -341,27 +341,18 @@
     <div class="toggle-granularite" id="sales-closing-rang"></div>
 
     <h3 class="sous-section">1 · Où en est-on ?</h3>
-    <p class="sous-titre rv">Les calls prévus, tenus, et ce qu'ils ont donné. Suit les toggles type de call, closer et R1 / Tous.</p>
+    <p class="sous-titre rv">Les calls prévus, tenus, et ce qu'ils ont donné. Suit les toggles closer et R1 / Tous.</p>
     <div id="closing-resultat" class="cartes cols-5"></div>
     <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
     <p class="sous-titre rv">L'évolution dans le temps des KPI des cartes de cette section, un à la fois.</p>
     <div class="kpi-select" id="kpi-closing-resultat-courbe-metrique"></div>
     <div class="glass courbe-carte rv" id="kpi-closing-resultat-courbe"></div>
 
-    <h3 class="sous-section">2 · L'équipe est-elle assez remplie ?</h3>
-    <p class="sous-titre rv">Le volume de calls face à la capacité : agenda à 100 % = 8 calls prévus par jour et par closer, réel à 100 % = 6 calls honorés par jour et par closer, objectif de présence global 75 %. Tous types de call, produits et rangs ; seul le toggle closer s'applique aux cartes.</p>
-    <div id="closing-remplissage" class="cartes cols-3"></div>
-    <div id="closing-remplissage-verdict" class="st-note rv"></div>
-    <div class="glass st-tableau rv" id="closing-remplissage-closers"></div>
-    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
-    <p class="sous-titre rv">L'évolution dans le temps des KPI des cartes de cette section, un à la fois.</p>
-    <div class="kpi-select" id="kpi-closing-remplissage-courbe-metrique"></div>
-    <div class="glass courbe-carte rv" id="kpi-closing-remplissage-courbe"></div>
-
-    <h3 class="sous-section">3 · Où se perd-on ?</h3>
-    <p class="sous-titre rv">De RDV prévu à vente : annulations, absences, calls sans suite. Le taux d'annulation et le taux de présence global ne comptent que les rendez-vous passés ; le taux de show est honorés ÷ conclus.</p>
+    <h3 class="sous-section">2 · Où se perd-on ?</h3>
+    <p class="sous-titre rv">Les taux de conversion de RDV prévu à vente. Annulation, présence global et performance funnel ne comptent que les rendez-vous passés ; le taux de show est honorés ÷ conclus ; la performance funnel est ventes ÷ RDV prévus passés.</p>
+    <div id="closing-perte" class="cartes cols-3"></div>
+    <div id="closing-perte-macro" class="cartes cols-2 cartes-taux"></div>
     <div class="glass entonnoir rv" id="sales-closing-entonnoir"></div>
-    <div id="closing-perte" class="cartes cols-4"></div>
     <h3 class="sous-titre-fort rv">À traiter</h3>
     <p class="sous-titre rv">Toutes dates confondues : ce que le closer doit encore tenir ou clôturer.</p>
     <div id="sales-closing-traiter" class="cartes cols-3"></div>
@@ -373,6 +364,16 @@
     <p class="sous-titre rv">La part de R1 qui repart en relance, et comment présence, closing et annulation évoluent sur ce 2e call. Ignore le toggle R1 / Tous.</p>
     <div class="glass r1r2 rv" id="sales-closing-r1r2"></div>
 
+    <h3 class="sous-section">3 · L'équipe est-elle assez remplie ?</h3>
+    <p class="sous-titre rv">Le volume de calls face à la capacité : agenda à 100 % = 8 calls prévus par jour et par closer, réel à 100 % = 6 calls honorés par jour et par closer, objectif de présence global 75 %. Tous types de call, produits et rangs ; seul le toggle closer s'applique.</p>
+    <div id="closing-remplissage" class="cartes cols-3"></div>
+    <div id="closing-remplissage-verdict" class="st-note rv"></div>
+    <div class="glass st-tableau rv" id="closing-remplissage-closers"></div>
+    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
+    <p class="sous-titre rv">L'évolution dans le temps des KPI des cartes de cette section, un à la fois.</p>
+    <div class="kpi-select" id="kpi-closing-remplissage-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-closing-remplissage-courbe"></div>
+
     <h3 class="sous-section">4 · Ce que ça a rapporté</h3>
     <p class="sous-titre rv">Du CA contracté au cash : collecte, reste à encaisser, panier et durée du cycle.</p>
     <div id="closing-rapporte" class="cartes cols-5"></div>
@@ -382,10 +383,10 @@
     <div class="glass courbe-carte rv" id="kpi-closing-rapporte-courbe"></div>
 
     <h3 class="sous-section">5 · D'où viennent les calls ?</h3>
-    <p class="sous-titre rv">Closing direct, leads travaillés par un setter, rattrapage : combien de calls, combien tiennent, combien rapportent. Ignore le toggle type de call, suit closer et R1 / Tous.</p>
+    <p class="sous-titre rv">Closing direct, leads travaillés par un setter, rattrapage : combien de calls, combien tiennent, combien rapportent. Suit les toggles closer et R1 / Tous.</p>
     <div class="glass st-tableau rv" id="closing-origine"></div>
     <h3 class="sous-section">6 · Détail par closer</h3>
-    <p class="sous-titre rv">Qui apporte quoi, par closer. Suit les toggles type de call et R1 / Tous.</p>
+    <p class="sous-titre rv">Qui apporte quoi, par closer. Suit les toggles closer et R1 / Tous.</p>
     <div class="camemberts" id="sales-closing-camemberts"></div>
     </div>
   </section>
@@ -700,6 +701,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=285"></script>
+<script src="/assets/app.js?v=288"></script>
 </body>
 </html>

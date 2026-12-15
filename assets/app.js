@@ -5039,6 +5039,8 @@ function statsClosingPlus(liste) {
     honoresPasses,
     annulation: ratio(annulesPasses.length, passes.length),
     presenceGlobale: ratio(honoresPasses, passes.length),
+    // Performance du funnel : ventes sur tous les RDV prevus passes (annules, absents et sans suite inclus).
+    perfFunnel: ratio(s.ventes, passes.length),
   };
 }
 
@@ -5162,16 +5164,24 @@ function vueSalesClosing() {
       pts("show")
     ),
     carte(
+      "Taux de closing",
+      s.closing === null ? "—" : pourcent(s.closing),
+      (honores === 0 ? "aucun call honoré sur la période" : `${nombre(ventes)} vente${ventes > 1 ? "s" : ""} sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}`) + suffixeRang + repartTaux("closing", pourcent),
+      pts("closing")
+    ),
+  ].join("");
+  document.getElementById("closing-perte-macro").innerHTML = [
+    carte(
       "Taux de présence global",
       pg === null ? "—" : pourcent(pg),
       (s.prevusPasses === 0 ? "aucun rendez-vous passé sur la période" : `${nombre(s.honoresPasses)} honorés sur ${nombre(s.prevusPasses)} prévus passés`) + ` · objectif ${pourcent(CLOSING_PRESENCE_CIBLE)}` + suffixeRang + repartTaux("presenceGlobale", pourcent),
       pts("presenceGlobale")
     ),
     carte(
-      "Taux de closing",
-      s.closing === null ? "—" : pourcent(s.closing),
-      (honores === 0 ? "aucun call honoré sur la période" : `${nombre(ventes)} vente${ventes > 1 ? "s" : ""} sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}`) + suffixeRang + repartTaux("closing", pourcent),
-      pts("closing")
+      "Performance funnel",
+      s.perfFunnel === null ? "—" : pourcent(s.perfFunnel),
+      (s.prevusPasses === 0 ? "aucun rendez-vous passé sur la période" : `${nombre(ventes)} vente${ventes > 1 ? "s" : ""} sur ${nombre(s.prevusPasses)} prévus passés`) + suffixeRang + repartTaux("perfFunnel", pourcent),
+      pts("perfFunnel")
     ),
   ].join("");
 
@@ -5341,6 +5351,7 @@ function vueSalesClosing() {
     annulation: { libelleCourt: "Taux d'annulation", format: pourcent, decimal: true },
     show: { libelleCourt: "Taux de show", format: pourcent, decimal: true },
     presenceGlobale: { libelleCourt: "Taux de présence global", format: pourcent, decimal: true },
+    perfFunnel: { libelleCourt: "Performance funnel (ventes / prévus)", format: pourcent, decimal: true },
     closing: { libelleCourt: "Taux de closing", format: pourcent, decimal: true },
     panier: { libelleCourt: "Panier moyen", format: euros },
     cycle: { libelleCourt: "Cycle de vente (jours)", format: jours1, decimal: true },
@@ -5355,7 +5366,7 @@ function vueSalesClosing() {
   const calculCalls = (cle, bl) => statsClosingPlus(calls.filter((c) => dansBloc(c.jour, bl)))[cle];
   const joursCalls = calls.map((c) => c.jour);
   graphe("kpi-closing-resultat", "encaisse", [["Volumes", ["rdv", "conclus", "honores"]], ["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]]], joursCalls, calculCalls, { encaisse: "ca" });
-  graphe("kpi-closing-perte", "presenceGlobale", [["Taux", ["annulation", "show", "presenceGlobale", "closing"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-perte", "closing", [["Taux", ["annulation", "show", "closing", "presenceGlobale", "perfFunnel"]]], joursCalls, calculCalls);
   graphe("kpi-closing-rapporte", "collecte", [["Collecte et panier", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls);
   graphe("kpi-closing-remplissage", "agenda", [["Remplissage", CLES_REMPLISSAGE]], remplFiltre.map((c) => c.jour), (cle, bl) => remplissageClosing(remplFiltre.filter((c) => dansBloc(c.jour, bl)))[cle]);
 
@@ -6343,21 +6354,11 @@ function appliquerSalesMode() {
           : "Qui décroche les calls de Rattrapage (prospects disqualifiés), et ce que chacun rapporte.";
     sousTitre.textContent = base;
   }
-  zone.innerHTML =
-    `<button type="button" class="${SALES_MODE === "tous" ? "actif" : ""}" data-sales-mode="tous" title="Closing, Rattrapage et calls via setter">Tous</button>` +
-    `<button type="button" class="${SALES_MODE === "closing" ? "actif" : ""}" data-sales-mode="closing">Closing</button>` +
-    `<button type="button" class="${SALES_MODE === "rattrapage" ? "actif" : ""}" data-sales-mode="rattrapage">Rattrapage</button>`;
-  zone.querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (btn.classList.contains("actif")) return;
-      SALES_MODE = btn.getAttribute("data-sales-mode");
-      appliquerSalesMode();
-      vueSalesClosing();
-      // Le bloc qui vient d'apparaitre n'a jamais ete observe : on re-arme les ".rv".
-      cible.querySelectorAll(".rv").forEach((e) => e.classList.remove("on"));
-      requestAnimationFrame(() => apparitions(cible));
-    });
-  });
+  // Le toggle de type de call est supprime : la page est toujours calculee sur « Tous » (Closing + Rattrapage),
+  // le detail Closing / Rattrapage est affiche sous chaque carte et la section « D'où viennent les calls ? ».
+  SALES_MODE = "tous";
+  zone.innerHTML = "";
+  zone.style.display = "none";
 }
 
 // Initialise le toggle Closing / Rattrapage de la page Closing (appele au chargement et a chaque rendu).
