@@ -5311,7 +5311,7 @@ function vueSalesClosing() {
     ["rattrapage", "Rattrapage"],
   ];
   const callsOrigine = SALES_CLOSING_ROWS.filter(
-    (c) => origineCall(c) !== null && dansPeriode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) && rangAccepte(SALES_CLOSING_RANG, c)
+    (c) => closerActif(c) && origineCall(c) !== null && dansPeriode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER) && rangAccepte(SALES_CLOSING_RANG, c)
   );
   const statsOrigine = ORIGINES.map(([cle, nom]) => [cle, nom, statsClosingPlus(callsOrigine.filter((c) => origineCall(c) === cle))]);
   const totalEnc = somme(callsOrigine, "encaisse");
@@ -5326,7 +5326,7 @@ function vueSalesClosing() {
   // ---------- 5 · Remplissage des closers ----------
   // Tous types de call, tous produits, tous rangs ; ni la barre de filtres ni les toggles type / rang ne s'appliquent.
   // Seul le toggle closer restreint les cartes et le graphique ; le tableau montre toujours chaque closer.
-  const listeRemplissage = SALES_CLOSING_ROWS.filter((c) => natureCall(c) !== null && c.closer);
+  const listeRemplissage = SALES_CLOSING_ROWS.filter((c) => closerActif(c) && natureCall(c) !== null && c.closer);
   const remplPeriode = listeRemplissage.filter((c) => dansPeriode(c));
   const remplGlobal = remplissageClosing(remplPeriode.filter((c) => SALES_CLOSER === "tout" || c.closer === SALES_CLOSER));
   const remplPrec = plagePrec
