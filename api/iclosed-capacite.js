@@ -102,6 +102,26 @@ export default async function handler(req, res) {
       }
     }
 
+    // 4. Heures exactes des 3 prochains jours pour les closers actifs (écart entre créneaux de départ).
+    const ACTIFS = { "106321": "Peline YILMAZ", "108182": "Hugo Jaillard", "107337": "Fabrice wamba" };
+    sortie.heures = {};
+    for (const [id, nom] of Object.entries(ACTIFS)) {
+      const r = await appel(cle, "POST", "/v1/events/eventDates", {
+        linkPrefix: EVENEMENTS.closing,
+        timeZone: FUSEAU,
+        currentDate: aujourdhui,
+        conditionalUsers: id,
+      });
+      const dispos = (r.ok && r.json && r.json.data && r.json.data.availabilities) || {};
+      sortie.heures[nom] = {};
+      Object.keys(dispos)
+        .sort()
+        .slice(0, 3)
+        .forEach((j) => {
+          sortie.heures[nom][j] = dispos[j];
+        });
+    }
+
     res.setHeader("Cache-Control", "s-maxage=60");
     return res.status(200).json(sortie);
   } catch (e) {
