@@ -3865,9 +3865,9 @@ const carteInfo = (libelle, chiffre, infoHtml, ecart, sousLigne, refDate) => `
   <div class="glass carte rv"${info(infoHtml)}>
     <div class="libelle">${libelle}</div>
     <div class="chiffre">${chiffre}</div>
-    ${ecart ? `<div class="ecart ${ecart.classe}">${ecart.texte}</div>` : ""}
-    ${sousLigne ? `<div style="opacity:.65;font-size:.85em;margin-top:4px">${sousLigne}</div>` : ""}
-    ${refDate ? `<div class="ref-date">${refDate}</div>` : ""}
+    ${ecart ? `<div class="ecart ${ecart.classe}">${ecart.texte}</div>` : `<div class="ecart vide"></div>`}
+    ${sousLigne ? `<div style="opacity:.65;font-size:.85em;margin-top:4px">${sousLigne}</div>` : `<div class="note vide"></div>`}
+    ${refDate ? `<div class="ref-date">${refDate}</div>` : `<div class="ref-date vide"></div>`}
   </div>`;
 
 // Répartition d'une carte de synthèse par la dimension active : top 6
@@ -4211,6 +4211,7 @@ function vueTracking() {
   const totalCa = somme(rdv, "encaisse");
   const totalContracte = somme(rdv, "montant");
   const totalPresent = somme(rdv, "present");
+  const totalConclus = somme(rdv, "conclu");
   const totalVentes = somme(rdv, "vente");
   const totalSignatures = rdv.filter((r) => r.venteSeule && r.signature).length;
 
@@ -4218,6 +4219,7 @@ function vueTracking() {
   const precedentes = trackLignesPrecedentes();
   const ecartLeads = precedentes ? ecartDe(leads.length, precedentes.leads.length, "leads") : null;
   const ecartRdv = precedentes ? ecartDe(nbRdvClosing(rdv), nbRdvClosing(precedentes.rdv), "rendezVous") : null;
+  const ecartConclus = precedentes ? ecartDe(totalConclus, somme(precedentes.rdv, "conclu"), "rendezVousConclus") : null;
   const ecartPresent = precedentes ? ecartDe(totalPresent, somme(precedentes.rdv, "present"), "honores") : null;
   const ecartVentes = precedentes ? ecartDe(totalVentes, somme(precedentes.rdv, "vente"), "ventes") : null;
   const ecartCa = precedentes ? ecartDe(totalCa, somme(precedentes.rdv, "encaisse"), "contracte") : null;
@@ -4227,6 +4229,7 @@ function vueTracking() {
   cartesCible.innerHTML = [
     carteInfo("Leads", nombre(leads.length), trackBulleRepartition("Leads", valeurs, "leads", nombre), ecartLeads, null, REF.lead),
     carteInfo("Rendez-vous pris", nombre(nbRdvClosing(rdv)), trackBulleRepartition("Rendez-vous pris", valeurs, "rdv", nombre), ecartRdv, null, REF.prise),
+    carteInfo("RDV conclus", nombre(totalConclus), trackBulleRepartition("RDV conclus", valeurs, "conclu", nombre), ecartConclus, null, REF.prise),
     carteInfo("Rendez-vous honorés", nombre(totalPresent), trackBulleRepartition("Rendez-vous honorés", valeurs, "present", nombre), ecartPresent, null, REF.prise),
     carteInfo("Ventes", nombre(totalVentes), trackBulleRepartition("Ventes", valeurs, "ventes", nombre), ecartVentes, sousChiffre("Signatures", nombre(totalSignatures)), REF.signature),
     carteInfo("CA encaissé", euros(totalCa), trackBulleRepartition("CA encaissé", valeurs, "ca", euros), ecartCa, sousChiffre("Contracté", euros(totalContracte)), REF.signature),
