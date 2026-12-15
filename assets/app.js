@@ -5105,6 +5105,10 @@ function vueSalesClosing() {
   const viaSetter = salesStatsCallsClosing(calls.filter((c) => origineCall(c) === "setter"));
   const ligneSetter = (cle, format = nombre) => `<br><span style="opacity:.65;font-size:.85em">dont <b>${format(viaSetter[cle])}</b> via setter</span>`;
   const typeCall = SALES_MODE === "rattrapage" ? "Rattrapage" : "Closing";
+  // Detail Closing / Rattrapage sous chaque taux (mode « Tous » uniquement), en une ligne.
+  const parNatureP = [calls.filter((c) => natureCall(c) === "closing"), calls.filter((c) => natureCall(c) === "rattrapage")].map((l) => statsClosingPlus(l));
+  const repartTaux = (cle, format) =>
+    modeTous ? `<br><span style="opacity:.8;font-size:.85em">${parNatureP.map((p, i) => `<b>${p[cle] === null || p[cle] === undefined ? "—" : format(p[cle])}</b> ${NOMS_NATURE[i]}`).join(" · ")}</span>` : "";
   document.getElementById("closing-resultat").innerHTML = [
     carte(
       "RDV prévus",
@@ -5156,19 +5160,19 @@ function vueSalesClosing() {
     carte(
       "Taux de show",
       s.show === null ? "—" : pourcent(s.show),
-      (conclus === 0 ? "aucun call conclu sur la période" : `${nombre(honores)} honoré${honores > 1 ? "s" : ""} sur ${nombre(conclus)} conclu${conclus > 1 ? "s" : ""}`) + suffixeRang,
+      (conclus === 0 ? "aucun call conclu sur la période" : `${nombre(honores)} honoré${honores > 1 ? "s" : ""} sur ${nombre(conclus)} conclu${conclus > 1 ? "s" : ""}`) + suffixeRang + repartTaux("show", pourcent),
       pts("show")
     ),
     carte(
       "Taux de présence global",
       pg === null ? "—" : pourcent(pg),
-      (s.prevusPasses === 0 ? "aucun rendez-vous passé sur la période" : `${nombre(s.honoresPasses)} honorés sur ${nombre(s.prevusPasses)} prévus passés`) + ` · objectif ${pourcent(CLOSING_PRESENCE_CIBLE)}` + suffixeRang,
+      (s.prevusPasses === 0 ? "aucun rendez-vous passé sur la période" : `${nombre(s.honoresPasses)} honorés sur ${nombre(s.prevusPasses)} prévus passés`) + ` · objectif ${pourcent(CLOSING_PRESENCE_CIBLE)}` + suffixeRang + repartTaux("presenceGlobale", pourcent),
       pts("presenceGlobale")
     ),
     carte(
       "Taux de closing",
       s.closing === null ? "—" : pourcent(s.closing),
-      (honores === 0 ? "aucun call honoré sur la période" : `${nombre(ventes)} vente${ventes > 1 ? "s" : ""} sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}`) + suffixeRang,
+      (honores === 0 ? "aucun call honoré sur la période" : `${nombre(ventes)} vente${ventes > 1 ? "s" : ""} sur ${nombre(honores)} honoré${honores > 1 ? "s" : ""}`) + suffixeRang + repartTaux("closing", pourcent),
       pts("closing")
     ),
   ].join("");
@@ -5202,11 +5206,13 @@ function vueSalesClosing() {
     const total = somme(liste, "montant");
     return total ? somme(liste.filter(callDuMode), "montant") / total : null;
   })();
-  document.getElementById("closing-rapporte").innerHTML = [
+  const blocRapporte = document.getElementById("closing-rapporte");
+  blocRapporte.className = `cartes cols-${SALES_MODE === "tous" ? 4 : 5}`;
+  blocRapporte.innerHTML = [
     carte(
       "Taux de collecte",
       s.collecte === null ? "—" : pourcent(s.collecte),
-      ca ? `${euros(s.encaisse)} encaissés sur ${euros(ca)} contractés${suffixeRang}` : "aucune vente sur la période" + suffixeRang,
+      ca ? `${euros(s.encaisse)} encaissés sur ${euros(ca)} contractés${suffixeRang}` : "aucune vente sur la période" + suffixeRang + repartTaux("collecte", pourcent),
       pts("collecte")
     ),
     (() => {
@@ -5221,50 +5227,25 @@ function vueSalesClosing() {
         null
       );
     })(),
-    carte("Panier moyen", panier === null ? "—" : euros(panier), `par vente${suffixeRang}`, panier !== null && sPrec && sPrec.panier !== null ? ecartDe(panier, sPrec.panier, "salesPanier") : null),
-    carte(
-      SALES_MODE === "rattrapage" ? "Part du CA — Rattrapage" : SALES_MODE === "tous" ? "Part du CA — Tous les calls" : "Part du CA — Closing",
-      caClosingEtRatt ? pourcent(caMode / caClosingEtRatt) : "—",
-      caClosingEtRatt ? `${euros(caMode)} sur ${euros(caClosingEtRatt)} de CA Closing + Rattrapage${suffixeRang}` : "aucun CA sur la période" + suffixeRang,
-      caClosingEtRatt && partModePrec !== null ? ecartPart(caMode / caClosingEtRatt, partModePrec) : null
-    ),
+    carte("Panier moyen", panier === null ? "—" : euros(panier), `par vente${suffixeRang}` + repartTaux("panier", euros), panier !== null && sPrec && sPrec.panier !== null ? ecartDe(panier, sPrec.panier, "salesPanier") : null),
+    // En mode « Tous » la part vaudrait toujours 100 % : la carte n'apporte rien, on la masque.
+    SALES_MODE === "tous"
+      ? ""
+      : carte(
+          SALES_MODE === "rattrapage" ? "Part du CA — Rattrapage" : "Part du CA — Closing",
+          caClosingEtRatt ? pourcent(caMode / caClosingEtRatt) : "—",
+          caClosingEtRatt ? `${euros(caMode)} sur ${euros(caClosingEtRatt)} de CA Closing + Rattrapage${suffixeRang}` : "aucun CA sur la période" + suffixeRang,
+          caClosingEtRatt && partModePrec !== null ? ecartPart(caMode / caClosingEtRatt, partModePrec) : null
+        ),
     carte(
       "Cycle de vente moyen",
       s.cycle === null ? "—" : jours1(s.cycle),
       s.cycleN === 0
         ? "aucune vente mesurable sur la période" + suffixeRang
-        : `médiane ${jours1(s.cycleMed)} · ${nombre(s.cycleN)} vente${s.cycleN > 1 ? "s" : ""} · du 1er RDV pris à la signature${suffixeRang}`,
+        : `médiane ${jours1(s.cycleMed)} · ${nombre(s.cycleN)} vente${s.cycleN > 1 ? "s" : ""} · du 1er RDV pris à la signature${suffixeRang}` + repartTaux("cycle", jours1),
       s.cycle !== null && sPrec && sPrec.cycle !== null ? ecartDe(s.cycle, sPrec.cycle, "salesCycle") : null
     ),
   ].join("");
-
-  // ---------- Graphiques d'évolution (un par question) ----------
-  const MET = {
-    rdv: { libelleCourt: "RDV prévus", format: nombre },
-    conclus: { libelleCourt: "RDV conclus", format: nombre },
-    honores: { libelleCourt: "RDV honorés", format: nombre },
-    ventes: { libelleCourt: "Ventes", format: nombre },
-    signatures: { libelleCourt: "Signatures", format: nombre },
-    ca: { libelleCourt: "CA contracté", format: euros },
-    encaisse: { libelleCourt: "CA encaissé", format: euros },
-    collecte: { libelleCourt: "Taux de collecte", format: pourcent, decimal: true },
-    annulation: { libelleCourt: "Taux d'annulation", format: pourcent, decimal: true },
-    show: { libelleCourt: "Taux de show", format: pourcent, decimal: true },
-    presenceGlobale: { libelleCourt: "Taux de présence global", format: pourcent, decimal: true },
-    closing: { libelleCourt: "Taux de closing", format: pourcent, decimal: true },
-    panier: { libelleCourt: "Panier moyen", format: euros },
-    cycle: { libelleCourt: "Cycle de vente (jours)", format: jours1, decimal: true },
-  };
-  const pick = (cles) => Object.fromEntries(cles.map((k) => [k, MET[k]]));
-  const joursCalls = calls.map((c) => c.jour);
-  const calcul = (cle, b) => statsClosingPlus(calls.filter((c) => dansBloc(c.jour, b)))[cle];
-  const graphe = (id, defaut, groupes, compagnons) => {
-    const cles = groupes.flatMap(([, k]) => k);
-    courbeKpiPage(id, { defaut, groupes, metriques: pick(cles), jours: joursCalls, calcul, compagnons });
-  };
-  graphe("kpi-closing-resultat", "encaisse", [["Volumes", ["rdv", "conclus", "honores"]], ["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]]], { encaisse: "ca" });
-  graphe("kpi-closing-perte", "presenceGlobale", [["Volumes", ["rdv", "conclus", "honores"]], ["Taux", ["annulation", "show", "presenceGlobale", "closing"]]]);
-  graphe("kpi-closing-rapporte", "collecte", [["Ventes et CA", ["ventes", "encaisse", "ca"]], ["Taux et panier", ["collecte", "closing", "panier", "cycle"]]]);
 
   // ---------- 4 · D'où viennent les calls ? ----------
   // Ignore le toggle de type (Closing / Rattrapage / Tous) : la question est justement de les comparer. Suit closer, barre et R1/Tous.
@@ -5285,24 +5266,6 @@ function vueSalesClosing() {
     statsOrigine.map(([, nom, st]) => ligneOrigine(nom, st, false)).join("") +
     ligneOrigine("Total", statsClosingPlus(callsOrigine), true) +
     `</tbody></table>`;
-  const metOrigine = {};
-  const groupesOrigine = ORIGINES.map(([o, nom]) => {
-    const cles = ["rdv", "honores", "show", "closing", "encaisse"].map((m) => {
-      metOrigine[`${m}__${o}`] = { ...MET[m], libelleCourt: `${MET[m].libelleCourt} — ${nom}` };
-      return `${m}__${o}`;
-    });
-    return [nom, cles];
-  });
-  courbeKpiPage("kpi-closing-origine", {
-    defaut: "encaisse__closing",
-    groupes: groupesOrigine,
-    metriques: metOrigine,
-    jours: callsOrigine.map((c) => c.jour),
-    calcul: (cle, b) => {
-      const [m, o] = cle.split("__");
-      return statsClosingPlus(callsOrigine.filter((c) => origineCall(c) === o && dansBloc(c.jour, b)))[m];
-    },
-  });
   // Relation R1/R2 — ignore le toggle R1/Tous (compare les deux rangs entre eux).
   salesGraphR1R2("sales-closing-r1r2", salesStatsR1R2(callsTousRangs));
 
@@ -5367,20 +5330,36 @@ function vueSalesClosing() {
         .join("") +
       `</tbody></table>`
     : "";
-  const metRempl = {
+  // ---------- Graphique d'évolution unique (toute la page) ----------
+  const MET = {
+    rdv: { libelleCourt: "RDV prévus", format: nombre },
+    conclus: { libelleCourt: "RDV conclus", format: nombre },
+    honores: { libelleCourt: "RDV honorés", format: nombre },
+    ventes: { libelleCourt: "Ventes", format: nombre },
+    signatures: { libelleCourt: "Signatures", format: nombre },
+    ca: { libelleCourt: "CA contracté", format: euros },
+    encaisse: { libelleCourt: "CA encaissé", format: euros },
+    collecte: { libelleCourt: "Taux de collecte", format: pourcent, decimal: true },
+    annulation: { libelleCourt: "Taux d'annulation", format: pourcent, decimal: true },
+    show: { libelleCourt: "Taux de show", format: pourcent, decimal: true },
+    presenceGlobale: { libelleCourt: "Taux de présence global", format: pourcent, decimal: true },
+    closing: { libelleCourt: "Taux de closing", format: pourcent, decimal: true },
+    panier: { libelleCourt: "Panier moyen", format: euros },
+    cycle: { libelleCourt: "Cycle de vente (jours)", format: jours1, decimal: true },
     agenda: { libelleCourt: "Remplissage de l'agenda", format: pourcent, decimal: true },
     reel: { libelleCourt: "Remplissage réel", format: pourcent, decimal: true },
-    presenceGlobale: MET.presenceGlobale,
-    prevus: { libelleCourt: "Calls prévus", format: nombre },
-    annules: { libelleCourt: "Calls annulés", format: nombre },
   };
-  courbeKpiPage("kpi-closing-remplissage", {
-    defaut: "agenda",
-    groupes: [["Remplissage", ["agenda", "reel", "presenceGlobale"]], ["Volumes", ["prevus", "annules"]]],
-    metriques: metRempl,
-    jours: remplPeriode.filter((c) => SALES_CLOSER === "tout" || c.closer === SALES_CLOSER).map((c) => c.jour),
-    calcul: (cle, b) => remplissageClosing(remplPeriode.filter((c) => dansBloc(c.jour, b) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)))[cle],
-  });
+  const CLES_REMPLISSAGE = ["agenda", "reel"];
+  const remplFiltre = remplPeriode.filter((c) => SALES_CLOSER === "tout" || c.closer === SALES_CLOSER);
+  // Un graphique par section, avec uniquement les KPI des cartes de cette section (aucun doublon d'une section a l'autre).
+  const graphe = (id, defaut, groupes, jours, calcul, compagnons) =>
+    courbeKpiPage(id, { defaut, groupes, metriques: Object.fromEntries(groupes.flatMap(([, k]) => k).map((k) => [k, MET[k]])), jours, calcul, compagnons });
+  const calculCalls = (cle, bl) => statsClosingPlus(calls.filter((c) => dansBloc(c.jour, bl)))[cle];
+  const joursCalls = calls.map((c) => c.jour);
+  graphe("kpi-closing-resultat", "encaisse", [["Volumes", ["rdv", "conclus", "honores"]], ["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]]], joursCalls, calculCalls, { encaisse: "ca" });
+  graphe("kpi-closing-perte", "presenceGlobale", [["Taux", ["annulation", "show", "presenceGlobale", "closing"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-rapporte", "collecte", [["Collecte et panier", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-remplissage", "agenda", [["Remplissage", CLES_REMPLISSAGE]], remplFiltre.map((c) => c.jour), (cle, bl) => remplissageClosing(remplFiltre.filter((c) => dansBloc(c.jour, bl)))[cle]);
 
   // ---------- 6 · Détail par closer ----------
   const parCloser = {};
@@ -5400,51 +5379,21 @@ function vueSalesClosing() {
   Object.keys(parCloser).forEach((n) => Object.assign(parCloser[n], statsCycle(callsParCloser[n])));
   const lignesCloser = Object.entries(parCloser).sort((a, b) => b[1].encaisse - a[1].encaisse || b[1].ca - a[1].ca);
 
-  brancherSalesMetrique("sales-closing-metrique", SALES_METRIQUES, () => SALES_CLOSING_METRIQUE, (v) => (SALES_CLOSING_METRIQUE = v), vueSalesClosing);
-  const bulleCloser = (nom, v) => `
-    <strong>${nom}${suffixeRang}</strong>
-    <span>RDV prévus<b>${nombre(v.rdv)}</b></span>
-    <span>RDV honorés<b>${nombre(v.honores)}</b></span>
-    <span>Ventes<b>${nombre(v.ventes)}</b></span>
-    <span>CA encaissé<b>${euros(v.encaisse)}</b></span>
-    <span>CA contracté<b>${euros(v.ca)}</b></span>
-    <span>Taux de collecte<b>${v.ca > 0 ? pourcent(v.encaisse / v.ca) : "—"}</b></span>
-    ${v.cycleN > 0 ? `<span>Cycle de vente<b>${jours1(v.cycle)} (méd. ${jours1(v.cycleMed)}, ${v.cycleN} vente${v.cycleN > 1 ? "s" : ""})</b></span>` : ""}
-    ${v.conclus > 0 ? `<span class="bulle-pied">${v.honores > 0 ? Math.round((v.ventes / v.honores) * 100) : 0} % de closing · ${Math.round((v.honores / v.conclus) * 100)} % de show</span>` : ""}`;
-  salesRenduPodium("sales-closing-classement", lignesCloser, SALES_METRIQUES, SALES_CLOSING_METRIQUE, bulleCloser);
-
   const couleurCloser = Object.fromEntries(lignesCloser.map(([nom], i) => [nom, PALETTE[i % PALETTE.length]]));
   const partsCa = lignesCloser.filter(([, p]) => p.encaisse > 0).map(([nom, p]) => [nom, p.encaisse, couleurCloser[nom]]);
   const partsRdv = lignesCloser.filter(([, p]) => p.rdv > 0).map(([nom, p]) => [nom, p.rdv, couleurCloser[nom]]);
+  const partsVentes = lignesCloser.filter(([, p]) => p.ventes > 0).map(([nom, p]) => [nom, p.ventes, couleurCloser[nom]]);
+  const partsContracte = lignesCloser.filter(([, p]) => p.ca > 0).map(([nom, p]) => [nom, p.ca, couleurCloser[nom]]);
   const partsHonores = lignesCloser.filter(([, p]) => p.honores > 0).map(([nom, p]) => [nom, p.honores, couleurCloser[nom]]);
   document.getElementById("sales-closing-camemberts").innerHTML = [
     disque(`RDV prévus par closer${suffixeRang}`, partsRdv, nombre),
     disque(`RDV honorés par closer${suffixeRang}`, partsHonores, nombre),
+    disque(`Ventes par closer${suffixeRang}`, partsVentes, nombre),
+    disque(`CA contracté par closer${suffixeRang}`, partsContracte, euros),
     disque(`CA encaissé par closer${suffixeRang}`, partsCa, euros),
   ].join("");
   brancherSurvol(document.getElementById("sales-closing-camemberts"));
 
-  brancherSalesMetrique("sales-closing-courbe-metrique", SALES_METRIQUES, () => SALES_CLOSING_COURBE_METRIQUE, (v) => (SALES_CLOSING_COURBE_METRIQUE = v), vueSalesClosing);
-  const metriqueDef = SALES_METRIQUES[SALES_CLOSING_COURBE_METRIQUE];
-  const top5Closers = lignesCloser.slice(0, 5).map(([nom]) => nom);
-  const joursTriees = calls.map((c) => c.jour).filter(Boolean).sort();
-  const blocsCloser = decoupagePeriodesEtendu(joursTriees, GRANULARITE_SALES_CLOSING);
-  const seriesCloser = top5Closers
-    .map((nom) => {
-      const statsParBloc = blocsCloser.map((b) => salesStatsBlocCloser(nom, calls, b));
-      const brut = statsParBloc.map((st) => metriqueDef.valeur(st));
-      return {
-        nom,
-        couleur: couleurCloser[nom],
-        points: metriqueDef.ordre === "asc" ? completerPoints(brut) : brut,
-        secondaires: statsParBloc.map((st) => metriqueDef.secondaire(st)),
-      };
-    })
-    .filter((x) => x.points !== null);
-  courbeMultiSeries("sales-closing-courbe", blocsCloser, seriesCloser, metriqueDef.format, GRANULARITE_SALES_CLOSING, (g) => {
-    GRANULARITE_SALES_CLOSING = g;
-    vueSalesClosing();
-  });
   brancherInfobulles(cible);
 
   // Les elements reconstruits sont de nouveaux ".rv" : on re-arme l'IntersectionObserver (meme bug que Tracking).

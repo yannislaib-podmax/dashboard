@@ -2025,3 +2025,22 @@ tr.total td {
 /* Closing : tableaux origine / remplissage */
 #closing-origine, #closing-remplissage-closers { overflow-x: auto; }
 #closing-remplissage-closers .st-barre { margin-top: 4px; min-width: 64px; }
+
+/* Closing : colonnes de cartes strictement egales (le texte long d'une carte ne l'elargit plus) */
+#vue-sales-closing .cartes.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#vue-sales-closing .cartes.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#vue-sales-closing .cartes.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  #vue-sales-closing .cartes.cols-4, #vue-sales-closing .cartes.cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  #vue-sales-closing .cartes.cols-3 { grid-template-columns: 1fr; }
+}
+
+/* Closing : 5 camemberts, 3 + 2 comme Setting */
+#sales-closing-camemberts { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 901px) {
+  #sales-closing-camemberts { grid-template-columns: repeat(6, 1fr); }
+  #sales-closing-camemberts > * { grid-column: span 3; }
+  #sales-closing-camemberts > *:nth-child(-n+3) { grid-column: span 2; }
+}
