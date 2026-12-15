@@ -2067,3 +2067,6 @@ tr.total td {
   #vue-sales-closing .st-liste .st-poids-ligne { grid-template-columns: 1fr; gap: 6px; }
   #vue-sales-closing .st-liste .st-poids-val { text-align: left; }
 }
+
+/* Closing : deux rangees de cartes consecutives (ex. section 1) = meme ecart vertical que la grille */
+#vue-sales-closing .cartes + .cartes { margin-top: 16px; }

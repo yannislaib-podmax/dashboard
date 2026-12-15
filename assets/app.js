@@ -5206,7 +5206,7 @@ function vueSalesClosing() {
       "Part de la sales team",
       partSales.part === null ? "—" : pourcent(partSales.part),
       partSales.den > 0
-        ? `${euros(partSales.num)} sur ${euros(partSales.den)} encaissés, tous contrats signés sur la période`
+        ? `${euros(partSales.num)} encaissés par la sales team (tous rangs) sur ${euros(partSales.den)} encaissés, tous contrats signés sur la période`
         : "chiffre global indisponible",
       partSales.part !== null && partSales.partPrec !== null ? ecartPart(partSales.part, partSales.partPrec) : null
     ),
