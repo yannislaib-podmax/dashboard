@@ -75,6 +75,25 @@ function jourParis(brut) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 const cleLigne = (jour, canal, produit) => `${jour} | ${canal || SANS} | ${produit || SANS}`;
+// Decision 2026-12-15 : le CA d'un client est range sous le produit de son CONTRAT (et non sous le produit du call / du lead
+// d'origine). Famille de produit d'un contrat, avec les memes libelles que LEADS / ACQUISITION. Le Media Buying (abonnement
+// pris en option) n'est pas un produit d'acquisition : null, on retombe alors sur le contrat principal ou sur le produit du lead.
+function familleProduitContrat(k) {
+  const p = String(k.produitContrat || "");
+  if (/brand/i.test(p)) return "🎙️ Podmax Brand";
+  if (/360/.test(p)) return "🚀 Podmax 360";
+  if (/podmax ads/i.test(p)) return "🎯 Podmax Ads";
+  return null;
+}
+// Produit d'acquisition d'un ensemble de contrats : celui du premier contrat qui a une famille, Prestation d'abord.
+function produitDesContrats(contrats, parDefaut) {
+  const tries = [...contrats].sort((a, b) => (a.typeContrat === "Abonnement") - (b.typeContrat === "Abonnement"));
+  for (const k of tries) {
+    const f = familleProduitContrat(k);
+    if (f) return f;
+  }
+  return parDefaut;
+}
 const CHAMP_LIEN_LEAD = "fldHbTh0TKkb2IECE"; // lien CALL BOOKED -> LEADS
 const CHAMP_LIEN_CONTRATS = "fldszCN4DEDuhjCzh"; // lien CALL BOOKED -> CONTRATS (source unique des ventes et du CA)
 
@@ -96,6 +115,7 @@ const CHAMPS_PAIEMENTS = {
 };
 const CHAMPS_CONTRATS = {
   fldTBSFvLGbiZKter: "typeContrat", // Abonnement / Prestation
+  fldIiqgAqlAgzvs2L: "produitContrat", // Produit / Pack du contrat (decision 2026-12-15 : le CA client est range sous CE produit)
   fldlhedw3iJNyAITQ: "dateSignature",
   fldz1nshv9SfQLn04: "montantTotal",
   fldcExyrANUkkgBP5: "montantRecu", // rollup : total encaisse sur ce contrat
@@ -339,7 +359,7 @@ function recalculerParClient(callsBooked, leads, contrats, paiements = [], conta
     if (!mesContrats.length) {
       // Signe mais jamais encaisse : pas un client. On le trace seulement dans "signaturesClients" (jour de 1re signature).
       const dSig = tousContrats.map((k) => String(k.dateSignature || "")).filter(Boolean).sort()[0] || "";
-      const lg = cleLigne(dSig ? dSig.slice(0, 10) : ligneLead.jour, ligneLead.canal, ligneLead.produit);
+      const lg = cleLigne(dSig ? dSig.slice(0, 10) : ligneLead.jour, ligneLead.canal, produitDesContrats(tousContrats, ligneLead.produit));
       const ps = (parIdAcquisition[lg] = parIdAcquisition[lg] || champsClientVides());
       ps.signaturesClients += 1;
       continue;
@@ -353,7 +373,8 @@ function recalculerParClient(callsBooked, leads, contrats, paiements = [], conta
     // call), pour que la depense, les clients, les ventes et le CA d'une meme periode soient comparables.
     // Sans date de signature, on garde le jour du call.
     const jourClient = d0 ? d0.slice(0, 10) : ligneLead.jour;
-    const idLigne = cleLigne(jourClient, ligneLead.canal, ligneLead.produit);
+    const produitClient = produitDesContrats(premier, produitDesContrats(mesContrats, ligneLead.produit));
+    const idLigne = cleLigne(jourClient, ligneLead.canal, produitClient);
     // 1er achat = TOUS les contrats du jour du 1er contrat, abonnement Media Buying
     // pris en option compris (decision 2026-10-20) : sa 1re mensualite est du CA
     // d'acquisition, les mensualites suivantes ne comptent que dans la LTV
@@ -396,7 +417,7 @@ function recalculerParClient(callsBooked, leads, contrats, paiements = [], conta
     detail.push({
       jour: jourClient,
       canal: ligneLead.canal,
-      produit: ligneLead.produit,
+      produit: produitClient,
       type: typeDuClient, // C1 / C2 (Closing R1 / R2+), D1 / D2 (Rattrapage R1 / R2+) : filtre des cohortes
       // nombre de prestations (hors abonnement) : >= 2 = client qui a renouvele
       prestations: mesContrats.filter((k) => k.typeContrat !== "Abonnement").length,

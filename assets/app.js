@@ -6203,6 +6203,7 @@ function vueOutbound() {
 const PREQUALIF_TARIF = 10; // € par call présent
 const PREQUALIF_OBJECTIF = 100; // calls présents dans le mois : on revalorise la commission ou on ajoute un bonus
 const PREQUALIF_DELAI_MIN = 10;
+let PREQUALIF_SETTER = "tout"; // toggle setter préqualif (« tout » = tous)
 
 function vuePrequalif() {
   if (!document.getElementById("prequalif-cartes")) return;
@@ -6226,7 +6227,12 @@ function vuePrequalif() {
     (c) => c.bookingReel && c.prisLeIso && c.contactId != null && ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel) && parFiltresBarre(c)
   );
   const debut = reels.filter((c) => c.datePrequalif).map((c) => c.jourPris).sort()[0] || null;
-  const base = reels.filter((c) => debut && c.jourPris >= debut);
+  // Toggle setter : un setter choisi => ses calls préqualifiés + les calls jamais préqualifiés. Les calls préqualifiés par un autre setter sortent du périmètre.
+  const settersPreq = [...new Set(reels.filter((c) => c.prequalifiePar).map((c) => c.prequalifiePar))].sort();
+  brancherSalesToggle("prequalif-filtre", settersPreq, () => PREQUALIF_SETTER, (v) => (PREQUALIF_SETTER = v), vuePrequalif);
+  const base = reels.filter(
+    (c) => debut && c.jourPris >= debut && (PREQUALIF_SETTER === "tout" || !c.datePrequalif || c.prequalifiePar === PREQUALIF_SETTER)
+  );
   const periode = base.filter((c) => dansPeriode({ jour: c.jourPris }));
   const plagePrec = plagePrecedente();
   const precedente = plagePrec ? base.filter((c) => c.jourPris && c.jourPris >= plagePrec[0] && c.jourPris <= plagePrec[1]) : null;
