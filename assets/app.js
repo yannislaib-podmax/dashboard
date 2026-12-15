@@ -5307,7 +5307,7 @@ function vueSalesClosing() {
       "Remplissage de l'agenda",
       remplGlobal.agenda === null ? "—" : pourcent(remplGlobal.agenda),
       remplGlobal.jours
-        ? `${nombre(remplGlobal.prevus)} calls prévus (annulés inclus) sur ${nombre(remplGlobal.jours)} jour${remplGlobal.jours > 1 ? "s" : ""} de closer · 100 % = ${CLOSING_AGENDA_PAR_JOUR} par jour`
+        ? `<b>${nombre(remplGlobal.prevus)}</b> calls prévus sur <b>${nombre(remplGlobal.jours * CLOSING_AGENDA_PAR_JOUR)}</b> possibles (annulés inclus) · ${nombre(remplGlobal.jours)} jour${remplGlobal.jours > 1 ? "s" : ""} de closer × ${CLOSING_AGENDA_PAR_JOUR}`
         : "aucun call prévu sur la période",
       ptsR("agenda")
     ),
@@ -5315,37 +5315,40 @@ function vueSalesClosing() {
       "Remplissage réel",
       remplGlobal.reel === null ? "—" : pourcent(remplGlobal.reel),
       remplGlobal.joursPasses
-        ? `${nombre(remplGlobal.honores)} calls honorés sur ${nombre(remplGlobal.joursPasses)} jour${remplGlobal.joursPasses > 1 ? "s" : ""} de closer passés · 100 % = ${CLOSING_REEL_PAR_JOUR} par jour`
+        ? `<b>${nombre(remplGlobal.honores)}</b> calls honorés sur <b>${nombre(remplGlobal.joursPasses * CLOSING_REEL_PAR_JOUR)}</b> possibles · ${nombre(remplGlobal.joursPasses)} jour${remplGlobal.joursPasses > 1 ? "s" : ""} de closer passés × ${CLOSING_REEL_PAR_JOUR}`
         : "aucun jour passé sur la période",
       ptsR("reel")
     ),
   ].join("");
   // Lecture pour le recrutement : agenda sature = il manque de la capacite ; agenda tres vide = trop de closers pour le volume.
-  const verdict =
+  const etatRempl =
     remplGlobal.agenda === null
-      ? ""
+      ? null
       : remplGlobal.agenda >= 0.9
-        ? "Agenda quasi saturé : le volume demande plus de capacité, c'est le signal pour recruter un closer."
+        ? ["sature", "Agenda saturé", "le volume demande plus de capacité : c'est le signal pour recruter un closer."]
         : remplGlobal.agenda <= 0.6
-          ? "Agenda sous-rempli : l'équipe a de la marge, un closer de plus ne serait pas utilisé."
-          : "Agenda dans la zone d'équilibre : la capacité colle au volume.";
+          ? ["vide", "Agenda sous-rempli", "l'équipe a de la marge : un closer de plus ne serait pas utilisé."]
+          : ["equilibre", "Agenda équilibré", "la capacité colle au volume."];
   const noteRempl = document.getElementById("closing-remplissage-verdict");
-  if (noteRempl) noteRempl.innerHTML = verdict ? `<strong>Lecture</strong> : ${verdict}` : "";
+  if (noteRempl) {
+    noteRempl.className = etatRempl ? `closing-verdict ${etatRempl[0]} rv` : "closing-verdict rv";
+    noteRempl.innerHTML = etatRempl
+      ? `<b>${etatRempl[1]} · ${pourcent(remplGlobal.agenda)}</b><span>${etatRempl[2]}</span><small>Repères : en dessous de 60 % = sous-rempli · de 60 à 90 % = équilibré · au-dessus de 90 % = saturé</small>`
+      : "";
+  }
   const parCloserRempl = {};
   remplPeriode.forEach((c) => (parCloserRempl[c.closer] = parCloserRempl[c.closer] || []).push(c));
   const lignesRempl = Object.entries(parCloserRempl)
     .map(([nom, liste]) => [nom, remplissageClosing(liste)])
     .sort((a, b) => b[1].prevus - a[1].prevus);
+  const barreRempl = (lib, cls, v, volume, seuil) =>
+    `<div class="rempl-barre ${cls}"><span>${lib}</span><div class="st-barre"><i style="width:${v === null ? 0 : Math.min(100, v * 100)}%"></i></div><b>${nombre(volume)} / ${nombre(seuil)}<small>${v === null ? "—" : pourcent(v)}</small></b></div>`;
   document.getElementById("closing-remplissage-closers").innerHTML = lignesRempl.length
-    ? lignesRempl
-        .map(([nom, r]) =>
-          ligneListe(
-            escHtml(nom),
-            `${nombre(r.jours)} jour${r.jours > 1 ? "s" : ""} · ${nombre(r.prevus)} prévus · ${nombre(r.honores)} honorés`,
-            r.agenda || 0,
-            r.agenda === null ? "—" : pourcent(r.agenda),
-            `agenda · réel ${r.reel === null ? "—" : pourcent(r.reel)}`
-          )
+    ? `<div class="rempl-legende"><span><i class="agenda"></i>Agenda : calls prévus / seuil de ${CLOSING_AGENDA_PAR_JOUR} par jour travaillé</span><span><i class="reel"></i>Réel : calls honorés / seuil de ${CLOSING_REEL_PAR_JOUR} par jour passé</span><span>Barre pleine = seuil atteint</span></div>` +
+      lignesRempl
+        .map(
+          ([nom, r]) =>
+            `<div class="rempl-ligne"><div class="st-poids-lib">${escHtml(nom)}<small>${nombre(r.jours)} jour${r.jours > 1 ? "s" : ""} · ${nombre(r.prevus)} prévus · ${nombre(r.honores)} honorés</small></div><div class="rempl-barres">${barreRempl("Agenda", "agenda", r.agenda, r.prevus, r.jours * CLOSING_AGENDA_PAR_JOUR)}${barreRempl("Réel", "reel", r.reel, r.honores, r.joursPasses * CLOSING_REEL_PAR_JOUR)}</div></div>`
         )
         .join("")
     : `<div class="st-note">Aucun call sur la période.</div>`;
@@ -5465,16 +5468,6 @@ function vueSalesClosing() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = html;
   };
-  elListe(
-    "closing-liste-relance",
-    listeOuVide(
-      aRelancer.map((c) => {
-        const age = joursDepuis(c.jour);
-        return ligneListe(escHtml(c.prospect || "Prospect"), `${escHtml(c.closer || "Sans closer")} · call du ${jourCourt(c.jour)}`, age / FENETRE_RELANCE, `${nombre(age)} j`, "depuis le call");
-      }),
-      "Aucun lead à relancer."
-    )
-  );
   elListe(
     "closing-liste-outcomes",
     listeOuVide(

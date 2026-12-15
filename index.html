@@ -20,7 +20,7 @@
 
 <!-- ?v= à incrémenter à chaque modification des assets : sans ça, impossible de
      savoir si le navigateur sert la nouvelle version ou l'ancienne en cache. -->
-<link rel="stylesheet" href="/assets/style.css?v=79">
+<link rel="stylesheet" href="/assets/style.css?v=81">
 </head>
 <body>
 
@@ -365,7 +365,7 @@
     <h3 class="sous-section">4 · Faut-il plus de closers ?</h3>
     <p class="sous-titre rv">Le volume de calls face à la capacité : agenda à 100 % = 8 calls prévus par jour et par closer, réel à 100 % = 6 calls honorés par jour et par closer. Tous types de call, produits et rangs ; seul le toggle closer s'applique.</p>
     <div id="closing-remplissage" class="cartes cols-2"></div>
-    <div id="closing-remplissage-verdict" class="st-note rv"></div>
+    <div id="closing-remplissage-verdict" class="closing-verdict rv"></div>
     <div class="glass st-poids st-liste rv" id="closing-remplissage-closers"></div>
     <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
     <div class="kpi-select" id="kpi-closing-remplissage-courbe-metrique"></div>
@@ -378,9 +378,6 @@
     <h3 class="sous-section">6 · Que reste-t-il à traiter ?</h3>
     <p class="sous-titre rv">Ce que les closers peuvent encore agir dessus, toutes dates confondues : calls à tenir, outcomes à saisir, leads à relancer, contrats à encaisser. Seul le toggle closer s'applique.</p>
     <div id="sales-closing-traiter" class="cartes cols-4"></div>
-    <h3 class="sous-titre-fort rv">Leads à relancer</h3>
-    <p class="sous-titre rv">Le dernier call honoré de chaque lead sans contrat signé ni nouveau call prévu, sur les 30 derniers jours. On compte les leads à relancer, pas ceux qui l'ont réellement été.</p>
-    <div class="glass st-poids st-liste rv" id="closing-liste-relance"></div>
     <h3 class="sous-titre-fort rv">Outcomes à renseigner</h3>
     <p class="sous-titre rv">Les calls dont la date est passée et qui sont restés « Confirmé » : l'outcome n'a pas été saisi, ce qui fausse les taux de show et de closing.</p>
     <div class="glass st-poids st-liste rv" id="closing-liste-outcomes"></div>
@@ -700,6 +697,6 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=295"></script>
+<script src="/assets/app.js?v=298"></script>
 </body>
 </html>

@@ -2070,3 +2070,28 @@ tr.total td {
 
 /* Closing : deux rangees de cartes consecutives (ex. section 1) = meme ecart vertical que la grille */
 #vue-sales-closing .cartes + .cartes { margin-top: 16px; }
+
+/* Closing — section 4 : verdict bien visible + deux barres (agenda / réel) par closer */
+.closing-verdict { display: grid; gap: 4px; padding: 16px 20px; margin: 16px 0; border-radius: 14px; background: rgba(255,255,255,.04); border-left: 4px solid var(--txt3); }
+.closing-verdict:empty { display: none; }
+.closing-verdict b { font-size: 18px; color: #fff; }
+.closing-verdict span { font-size: 15px; color: var(--txt); }
+.closing-verdict small { font-size: 12px; color: var(--txt3); }
+.closing-verdict.vide { border-left-color: var(--ambre, #F0B95A); }
+.closing-verdict.equilibre { border-left-color: var(--vert, #6FD3A3); }
+.closing-verdict.sature { border-left-color: #E619B0; }
+#closing-remplissage-closers { display: grid; gap: 18px; }
+.rempl-legende { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 12px; color: var(--txt3); }
+.rempl-legende i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.rempl-legende i.agenda, .rempl-barre.agenda .st-barre > i { background: linear-gradient(90deg, #7C3AED, #E619B0); }
+.rempl-legende i.reel, .rempl-barre.reel .st-barre > i { background: linear-gradient(90deg, #2E9E6E, #6FD3A3); }
+.rempl-legende i.agenda { background: #B04AD8; }
+.rempl-legende i.reel { background: #6FD3A3; }
+.rempl-ligne { display: grid; grid-template-columns: minmax(170px, 240px) 1fr; gap: 18px; align-items: center; }
+.rempl-barres { display: grid; gap: 8px; }
+.rempl-barre { display: grid; grid-template-columns: 56px 1fr 64px; gap: 12px; align-items: center; font-size: 12px; color: var(--txt3); }
+.rempl-barre b { text-align: right; font-size: 15px; color: #fff; font-weight: 600; }
+.rempl-barre .st-barre { height: 12px; }
+@media (max-width: 760px) { .rempl-ligne { grid-template-columns: 1fr; gap: 8px; } }
+.rempl-barre { grid-template-columns: 56px 1fr 120px; }
+.rempl-barre b small { display: block; font-size: 11px; font-weight: 400; color: var(--txt3); }
