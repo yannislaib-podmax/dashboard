@@ -6333,9 +6333,9 @@ function vuePrequalif() {
     (phrases.length ? `<div class="pq-verdict ${bonne ? "bon" : "mauvais"}">La préqualif ${phrases.join(" et ")}.</div>` : "");
 
   cibleCycle.innerHTML = [
+    carte("Calls conclus préqualifiés", nombre(a.conclus), a.preq ? `${nombre(a.presents)} présents + ${nombre(a.conclus - a.presents)} no-show, sur ${nombre(a.preq)} préqualifiés` : "—", aPrec ? { classe: "stable", texte: `${nombre(aPrec.conclus)} sur la période précédente` } : null),
     carte("Calls présents préqualifiés", nombre(a.presents), a.conclus ? `${pourcent(ratio(a.presents, a.conclus))} de show-up sur ${nombre(a.conclus)} conclus` : "—", aPrec ? { classe: "stable", texte: `${nombre(aPrec.presents)} sur la période précédente` } : null),
     carte("Ventes", nombre(vPeriode.n), (a.presents ? `${pourcent(ratio(vPeriode.n, a.presents))} de closing sur les présents préqualifiés · contrat avec au moins 1 € encaissé, daté à la signature` : "contrat avec au moins 1 € encaissé, daté à la signature") + `<br>${sousChiffre("Signatures", nombre(vPeriode.signatures))}`, vPrec && aPrec && aPrec.presents && a.presents ? ep(ratio(vPeriode.n, a.presents), ratio(vPrec.n, aPrec.presents)) : null),
-    carte("CA contracté", euros(vPeriode.ca), vPeriode.n ? `${euros(vPeriode.ca / vPeriode.n)} par vente` : "—", null),
     carte("CA encaissé", euros(vPeriode.encaisse), vPeriode.ca ? `${pourcent(ratio(vPeriode.encaisse, vPeriode.ca))} du CA contracté` : "—", null),
   ].join("");
 
@@ -6417,12 +6417,13 @@ function vuePrequalif() {
     [
       { nom: "Calls bookés", cle: "bookes" },
       { nom: "Préqualifiés", cle: "preq" },
+      { nom: "Conclus", cle: "conclus" },
       { nom: "Présents", cle: "presents" },
       { nom: "Ventes", cle: "ventes" },
     ],
-    [a.bookes, a.preq, a.presents, vPeriode.n],
+    [a.bookes, a.preq, a.conclus, a.presents, vPeriode.n],
     null,
-    [null, a.bookes, a.preq, a.presents],
+    [null, a.bookes, a.preq, a.conclus, a.presents],
     null
   );
 
