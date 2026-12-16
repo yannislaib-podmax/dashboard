@@ -6314,23 +6314,89 @@ function vuePrequalif() {
   ].join("");
 
   // Impact : barres preqalifies vs non preqalifies + phrase de verdict (ecart en points).
-  const tSP = a.sp.conclus ? tShowDe(a.sp) : null;
-  const tSN = a.sn.conclus ? tShowDe(a.sn) : null;
-  const tAP = a.sp.n ? tAnnulDe(a.sp) : null;
-  const tAN = a.sn.n ? tAnnulDe(a.sn) : null;
+  // Les calls préqualifiés de la période face à une référence figée : tous les calls tenus AVANT la mise en place de la préqualif
+  // (premier call préqualifié = `debut`). Quand tous les calls sont préqualifiés, il n'y a plus de « non préqualifiés » à comparer.
+  // 3 KPI, mêmes définitions que la page Closing : show-up global = présents / prévus passés (annulés inclus),
+  // taux de closing = ventes / présents, performance funnel = ventes / prévus passés.
+  // Ventes = contrats (≥ 1 € encaissé) des contacts de la cohorte, toutes dates de signature confondues.
+  const historique = SALES_CALLS.filter(
+    (c) =>
+      c.bookingReel &&
+      c.contactId != null &&
+      ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel) &&
+      c.jour &&
+      c.jour < debut &&
+      !c.datePrequalif &&
+      parFiltresBarre(c)
+  );
+  const statsImp = (l) => {
+    const passes = l.filter((c) => c.jour && c.jour < AUJOURDHUI);
+    const ids = new Set(l.map((c) => c.contactId));
+    const ventes = somme(SALES_CLOSING_ROWS.filter((r) => r.venteSeule && r.contactId != null && ids.has(r.contactId)), "vente");
+    const presents = somme(passes, "present");
+    const conclus = somme(passes, "conclu");
+    const annules = passes.filter((c) => c.statut === "Annulé").length;
+    return {
+      prevus: passes.length,
+      presents,
+      conclus,
+      annules,
+      ventes,
+      annulation: ratio(annules, passes.length),
+      show: ratio(presents, conclus),
+      closing: ratio(ventes, presents),
+      presence: ratio(presents, passes.length),
+      perf: ratio(ventes, passes.length),
+    };
+  };
+  const iP = statsImp(periode.filter((c) => c.datePrequalif));
+  const iH = statsImp(historique);
   const barrePq = (nom, v, cls, detail) =>
     `<div class="pq-barre ${cls}"><span>${nom}<small>${detail}</small></span><div class="st-barre"><i style="width:${v === null ? 0 : Math.max(2, Math.round(v * 100))}%"></i></div><b>${v === null ? "—" : pourcent(v)}</b></div>`;
   const pts = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100))} point${Math.abs(Math.round(x * 100)) > 1 ? "s" : ""}`;
+  const detailImp = (st, cle) => {
+    if (cle === "annulation") return st.prevus ? `${nombre(st.annules)} annulés sur ${nombre(st.prevus)} prévus passés` : "aucun call prévu passé";
+    if (cle === "show") return st.conclus ? `${nombre(st.presents)} présents sur ${nombre(st.conclus)} conclus` : "aucun call conclu";
+    if (cle === "closing") return st.presents ? `${nombre(st.ventes)} ventes sur ${nombre(st.presents)} présents` : "aucun présent";
+    if (cle === "presence") return st.prevus ? `${nombre(st.presents)} présents sur ${nombre(st.prevus)} prévus passés` : "aucun call prévu passé";
+    return st.prevus ? `${nombre(st.ventes)} ventes sur ${nombre(st.prevus)} prévus passés` : "aucun call prévu passé";
+  };
+  // [clé, nom, formulation du verdict, true si une baisse est une bonne chose]
+  const kpisImpEtapes = [
+    ["annulation", "Taux d'annulation", "d'annulation", true],
+    ["show", "Taux de show", "de show", false],
+    ["closing", "Taux de conversion", "de conversion", false],
+  ];
+  const kpisImpGlobal = [
+    ["presence", "Taux de présence global", "de présence globale", false],
+    ["perf", "Performance funnel", "de performance funnel", false],
+  ];
   const phrases = [];
-  if (tSP !== null && tSN !== null) phrases.push(`${tSP >= tSN ? "ajoute" : "retire"} ${pts(Math.abs(tSP - tSN)).replace(/^[+−]/, "")} de show-up`);
-  if (tAP !== null && tAN !== null && tAP !== tAN) phrases.push(`${tAP < tAN ? "réduit" : "augmente"} l'annulation de ${pts(Math.abs(tAN - tAP)).replace(/^[+−]/, "")}`);
-  const bonne = tSP !== null && tSN !== null ? tSP >= tSN : true;
+  const ecarts = [];
+  const blocImp = (liste) =>
+    liste
+      .map(([cle, nom, suite, baisseBonne]) => {
+        if (iP[cle] !== null && iH[cle] !== null) {
+          const d = iP[cle] - iH[cle];
+          ecarts.push(baisseBonne ? -d : d);
+          const mieux = baisseBonne ? d <= 0 : d >= 0;
+          phrases.push(`${mieux ? "améliore" : "dégrade"} le taux ${suite} de ${pts(Math.abs(d)).replace(/^[+−]/, "")}`);
+        }
+        return (
+          barrePq(`${nom} · préqualifiés`, iP[cle], "preq", detailImp(iP, cle)) +
+          barrePq(`${nom} · avant préqualif (avant le ${jourCourt(debut)})`, iH[cle], "non", detailImp(iH, cle))
+        );
+      })
+      .join("");
+  const impactEtapes = blocImp(kpisImpEtapes);
+  const impactGlobal = blocImp(kpisImpGlobal);
+  const bonne = ecarts.length ? ecarts.filter((x) => x >= 0).length >= ecarts.length / 2 : true;
   cibleImpact.innerHTML =
-    barrePq("Show-up des préqualifiés", tSP, "preq", a.sp.conclus ? `${nombre(a.sp.presents)} présents sur ${nombre(a.sp.conclus)} conclus` : "aucun call conclu") +
-    barrePq("Show-up des non préqualifiés", tSN, "non", a.sn.conclus ? `${nombre(a.sn.presents)} présents sur ${nombre(a.sn.conclus)} conclus` : "aucun call conclu") +
-    barrePq("Annulation des préqualifiés", tAP, "preq", a.sp.n ? `${nombre(a.sp.annules)} annulés sur ${nombre(a.sp.n)} calls` : "—") +
-    barrePq("Annulation des non préqualifiés", tAN, "non", a.sn.n ? `${nombre(a.sn.annules)} annulés sur ${nombre(a.sn.n)} calls` : "—") +
-    (phrases.length ? `<div class="pq-verdict ${bonne ? "bon" : "mauvais"}">La préqualif ${phrases.join(" et ")}.</div>` : "");
+    `<div class="pq-groupe-titre">Étape par étape</div>` +
+    impactEtapes +
+    `<div class="pq-groupe-titre">Résultat global</div>` +
+    impactGlobal +
+    (phrases.length ? `<div class="pq-verdict ${bonne ? "bon" : "mauvais"}">La préqualif ${phrases.join(", ")}.</div>` : "");
 
   cibleCycle.innerHTML = [
     carte("Calls conclus préqualifiés", nombre(a.conclus), a.preq ? `${nombre(a.presents)} présents + ${nombre(a.conclus - a.presents)} no-show, sur ${nombre(a.preq)} préqualifiés` : "—", aPrec ? { classe: "stable", texte: `${nombre(aPrec.conclus)} sur la période précédente` } : null),
@@ -6364,10 +6430,11 @@ function vuePrequalif() {
     delaiMedian: { libelleCourt: "Délai médian de préqualif", format: duree, decimal: true },
     pct10: { libelleCourt: `Préqualifiés en moins de ${PREQUALIF_DELAI_MIN} min`, format: pourcent, decimal: true },
     apres1h: { libelleCourt: "Préqualifiés après 1 h", format: nombre },
-    tShowPreq: { libelleCourt: "Show-up des préqualifiés", format: pourcent, decimal: true },
-    tShowNon: { libelleCourt: "Show-up des non préqualifiés", format: pourcent, decimal: true },
-    tAnnulPreq: { libelleCourt: "Annulation des préqualifiés", format: pourcent, decimal: true },
-    tAnnulNon: { libelleCourt: "Annulation des non préqualifiés", format: pourcent, decimal: true },
+    impAnnul: { libelleCourt: "Taux d'annulation des préqualifiés", format: pourcent, decimal: true },
+    impShow: { libelleCourt: "Taux de show des préqualifiés", format: pourcent, decimal: true },
+    impClosing: { libelleCourt: "Taux de conversion des préqualifiés", format: pourcent, decimal: true },
+    impPresence: { libelleCourt: "Taux de présence global des préqualifiés", format: pourcent, decimal: true },
+    impPerf: { libelleCourt: "Performance funnel des préqualifiés", format: pourcent, decimal: true },
     presents: { libelleCourt: "Calls présents préqualifiés", format: nombre },
     ventes: { libelleCourt: "Ventes", format: nombre },
     tVente: { libelleCourt: "Taux de closing (préqualifiés)", format: pourcent, decimal: true },
@@ -6386,10 +6453,11 @@ function vuePrequalif() {
       case "delaiMedian": return g.delais.length ? mediane(g.delais) : null;
       case "pct10": return g.delais.length ? ratio(g.sous10, g.delais.length) : null;
       case "apres1h": return g.delais.filter((x) => x > 60).length;
-      case "tShowPreq": return g.sp.conclus ? ratio(g.sp.presents, g.sp.conclus) : null;
-      case "tShowNon": return g.sn.conclus ? ratio(g.sn.presents, g.sn.conclus) : null;
-      case "tAnnulPreq": return g.sp.n ? ratio(g.sp.annules, g.sp.n) : null;
-      case "tAnnulNon": return g.sn.n ? ratio(g.sn.annules, g.sn.n) : null;
+      case "impAnnul": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).annulation;
+      case "impShow": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).show;
+      case "impClosing": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).closing;
+      case "impPresence": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).presence;
+      case "impPerf": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).perf;
       case "presents": return g.presents;
       case "ventes": return v.n;
       case "tVente": return g.presents ? ratio(v.n, g.presents) : null;
@@ -6409,7 +6477,7 @@ function vuePrequalif() {
     });
   graphePreq("travail", "tTrait", [["Travail du préqualif", ["bookes", "mesurables", "preq", "tTrait", "jamais"]]]);
   graphePreq("rea", "delaiMedian", [["Réactivité", ["delaiMedian", "pct10", "apres1h"]]]);
-  graphePreq("impact", "tShowPreq", [["Impact", ["tShowPreq", "tShowNon", "tAnnulPreq", "tAnnulNon"]]]);
+  graphePreq("impact", "impPresence", [["Étape par étape", ["impAnnul", "impShow", "impClosing"]], ["Résultat global", ["impPresence", "impPerf"]]]);
   graphePreq("cycle", "encaisse", [["Résultats", ["presents", "ventes", "tVente", "ca", "encaisse"]]]);
 
   entonnoir(

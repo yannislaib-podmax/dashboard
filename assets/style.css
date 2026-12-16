@@ -2104,6 +2104,8 @@ tr.total td {
 .pq-barre .st-barre { height: 12px; }
 .pq-barre.preq .st-barre > i { background: linear-gradient(90deg, #2E9E6E, #6FD3A3); }
 .pq-barre.non .st-barre > i { background: rgba(255,255,255,.32); }
+.pq-groupe-titre { margin: 6px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--txt2); }
+.pq-groupe-titre:not(:first-child) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--bord); }
 .pq-verdict { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--bord); font-size: 14px; font-weight: 500; }
 .pq-verdict.bon { color: var(--vert); }
 .pq-verdict.mauvais { color: var(--ambre, #F0B95A); }
