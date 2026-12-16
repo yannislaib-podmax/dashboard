@@ -6335,14 +6335,16 @@ function vuePrequalif() {
     const ventes = somme(SALES_CLOSING_ROWS.filter((r) => r.venteSeule && r.contactId != null && ids.has(r.contactId)), "vente");
     const presents = somme(passes, "present");
     const conclus = somme(passes, "conclu");
-    const annules = passes.filter((c) => c.statut === "Annulé").length;
+    // Annulation : un call peut être annulé bien avant sa date, donc on compte tous les calls bookés de la cohorte (passés ou à venir).
+    const annulesTous = l.filter((c) => c.statut === "Annulé").length;
     return {
+      tous: l.length,
+      annulesTous,
       prevus: passes.length,
       presents,
       conclus,
-      annules,
       ventes,
-      annulation: ratio(annules, passes.length),
+      annulation: ratio(annulesTous, l.length),
       show: ratio(presents, conclus),
       closing: ratio(ventes, presents),
       presence: ratio(presents, passes.length),
@@ -6351,15 +6353,13 @@ function vuePrequalif() {
   };
   const iP = statsImp(periode.filter((c) => c.datePrequalif));
   const iH = statsImp(historique);
-  const barrePq = (nom, v, cls, detail) =>
-    `<div class="pq-barre ${cls}"><span>${nom}<small>${detail}</small></span><div class="st-barre"><i style="width:${v === null ? 0 : Math.max(2, Math.round(v * 100))}%"></i></div><b>${v === null ? "—" : pourcent(v)}</b></div>`;
   const pts = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100))} point${Math.abs(Math.round(x * 100)) > 1 ? "s" : ""}`;
   const detailImp = (st, cle) => {
-    if (cle === "annulation") return st.prevus ? `${nombre(st.annules)} annulés sur ${nombre(st.prevus)} prévus passés` : "aucun call prévu passé";
-    if (cle === "show") return st.conclus ? `${nombre(st.presents)} présents sur ${nombre(st.conclus)} conclus` : "aucun call conclu";
-    if (cle === "closing") return st.presents ? `${nombre(st.ventes)} ventes sur ${nombre(st.presents)} présents` : "aucun présent";
-    if (cle === "presence") return st.prevus ? `${nombre(st.presents)} présents sur ${nombre(st.prevus)} prévus passés` : "aucun call prévu passé";
-    return st.prevus ? `${nombre(st.ventes)} ventes sur ${nombre(st.prevus)} prévus passés` : "aucun call prévu passé";
+    if (cle === "annulation") return st.tous ? `${nombre(st.annulesTous)} annulés sur ${nombre(st.tous)} calls bookés` : "aucun call";
+    if (cle === "show") return st.conclus ? `${nombre(st.presents)} présents sur ${nombre(st.conclus)} conclus` : "aucun call conclu pour l'instant";
+    if (cle === "closing") return st.presents ? `${nombre(st.ventes)} ventes sur ${nombre(st.presents)} présents` : "aucun présent pour l'instant";
+    if (cle === "presence") return st.prevus ? `${nombre(st.presents)} présents sur ${nombre(st.prevus)} prévus passés` : "aucun call passé pour l'instant";
+    return st.prevus ? `${nombre(st.ventes)} ventes sur ${nombre(st.prevus)} prévus passés` : "aucun call passé pour l'instant";
   };
   // [clé, nom, formulation du verdict, true si une baisse est une bonne chose]
   const kpisImpEtapes = [
@@ -6373,30 +6373,37 @@ function vuePrequalif() {
   ];
   const phrases = [];
   const ecarts = [];
-  const blocImp = (liste) =>
-    liste
-      .map(([cle, nom, suite, baisseBonne]) => {
-        if (iP[cle] !== null && iH[cle] !== null) {
-          const d = iP[cle] - iH[cle];
-          ecarts.push(baisseBonne ? -d : d);
-          const mieux = baisseBonne ? d <= 0 : d >= 0;
-          phrases.push(`${mieux ? "améliore" : "dégrade"} le taux ${suite} de ${pts(Math.abs(d)).replace(/^[+−]/, "")}`);
-        }
-        return (
-          barrePq(`${nom} · préqualifiés`, iP[cle], "preq", detailImp(iP, cle)) +
-          barrePq(`${nom} · avant préqualif (avant le ${jourCourt(debut)})`, iH[cle], "non", detailImp(iH, cle))
-        );
-      })
-      .join("");
-  const impactEtapes = blocImp(kpisImpEtapes);
-  const impactGlobal = blocImp(kpisImpGlobal);
+  const largeurImp = (v) => (v === null ? 0 : Math.max(2, Math.round(v * 100)));
+  const carteImp = ([cle, nom, suite, baisseBonne]) => {
+    const p = iP[cle];
+    const h = iH[cle];
+    const d = p !== null && h !== null ? p - h : null;
+    let chip = `<span class="pq-chip neutre">pas encore de recul</span>`;
+    if (d !== null) {
+      const nul = Math.round(Math.abs(d) * 100) === 0;
+      const mieux = baisseBonne ? d <= 0 : d >= 0;
+      chip = `<span class="pq-chip ${nul ? "neutre" : mieux ? "bon" : "mauvais"}">${nul ? "identique" : pts(d)}</span>`;
+      ecarts.push(baisseBonne ? -d : d);
+      phrases.push(nul ? `ne change pas le taux ${suite}` : `${mieux ? "améliore" : "dégrade"} le taux ${suite} de ${pts(Math.abs(d)).replace(/^[+−]/, "")}`);
+    }
+    return `<div class="pq-kpi">
+      <div class="pq-kpi-nom">${nom}</div>
+      <div class="pq-kpi-val"><b>${p === null ? "—" : pourcent(p)}</b>${chip}</div>
+      <div class="pq-kpi-ligne preq"><div class="st-barre"><i style="width:${largeurImp(p)}%"></i></div><small>Préqualifiés · ${detailImp(iP, cle)}</small></div>
+      <div class="pq-kpi-ligne non"><div class="st-barre"><i style="width:${largeurImp(h)}%"></i></div><small>Avant préqualif · ${h === null ? "—" : pourcent(h)} · ${detailImp(iH, cle)}</small></div>
+    </div>`;
+  };
+  const grilleEtapes = kpisImpEtapes.map(carteImp).join("");
+  const grilleGlobal = kpisImpGlobal.map(carteImp).join("");
   const bonne = ecarts.length ? ecarts.filter((x) => x >= 0).length >= ecarts.length / 2 : true;
+  const premierCall = base.filter((c) => c.datePrequalif && c.jour).map((c) => c.jour).sort()[0];
+  const verdictImp = phrases.length
+    ? `<div class="pq-verdict ${bonne ? "bon" : "mauvais"}">La préqualif ${phrases.join(", ")}.</div>`
+    : `<div class="pq-verdict neutre">Pas encore de recul : le premier call préqualifié ${premierCall && premierCall >= AUJOURDHUI ? `a lieu le ${jourCourt(premierCall)}` : "n'a pas encore eu lieu"}. Les taux et le verdict apparaissent dès que des calls préqualifiés ont été tenus (la référence est calculée sur les calls d'avant le ${jourCourt(debut)}).</div>`;
   cibleImpact.innerHTML =
-    `<div class="pq-groupe-titre">Étape par étape</div>` +
-    impactEtapes +
-    `<div class="pq-groupe-titre">Résultat global</div>` +
-    impactGlobal +
-    (phrases.length ? `<div class="pq-verdict ${bonne ? "bon" : "mauvais"}">La préqualif ${phrases.join(", ")}.</div>` : "");
+    `<div class="pq-groupe-titre">Étape par étape</div><div class="pq-grille c3">${grilleEtapes}</div>` +
+    `<div class="pq-groupe-titre">Résultat global</div><div class="pq-grille c2">${grilleGlobal}</div>` +
+    verdictImp;
 
   cibleCycle.innerHTML = [
     carte("Calls conclus préqualifiés", nombre(a.conclus), a.preq ? `${nombre(a.presents)} présents + ${nombre(a.conclus - a.presents)} no-show, sur ${nombre(a.preq)} préqualifiés` : "—", aPrec ? { classe: "stable", texte: `${nombre(aPrec.conclus)} sur la période précédente` } : null),
