@@ -6363,6 +6363,7 @@ function vuePrequalif() {
   const iP = statsImp(periode.filter((c) => c.datePrequalif));
   const iH = statsImp(historique);
   const pts = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100))} point${Math.abs(Math.round(x * 100)) > 1 ? "s" : ""}`;
+  const SEUIL_IMP = 30; // calls minimum dans la base d'un taux avant de le juger
   const detailImp = (st, cle) => {
     if (cle === "annulation") return st.tous ? `${nombre(st.annulesTous)} annulés sur ${nombre(st.tous)} calls bookés` : "aucun call";
     if (cle === "show") return st.conclus ? `${nombre(st.presents)} présents sur ${nombre(st.conclus)} conclus` : "aucun call conclu pour l'instant";
@@ -6388,12 +6389,18 @@ function vuePrequalif() {
     const h = iH[cle];
     const d = p !== null && h !== null ? p - h : null;
     let chip = `<span class="pq-chip neutre">pas encore de recul</span>`;
+    // Fiabilité : en dessous de SEUIL_IMP calls dans la base du taux, l'écart est du bruit : on l'affiche en neutre et on le laisse hors du verdict.
+    const nBase = { annulation: iP.tous, show: iP.conclus, closing: iP.presents, presence: iP.prevus, perf: iP.prevus }[cle] || 0;
     if (d !== null) {
       const nul = Math.round(Math.abs(d) * 100) === 0;
       const mieux = baisseBonne ? d <= 0 : d >= 0;
-      chip = `<span class="pq-chip ${nul ? "neutre" : mieux ? "bon" : "mauvais"}">${nul ? "identique" : pts(d)}</span>`;
-      ecarts.push(baisseBonne ? -d : d);
-      phrases.push(nul ? `ne change pas le taux ${suite}` : `${mieux ? "améliore" : "dégrade"} le taux ${suite} de ${pts(Math.abs(d)).replace(/^[+−]/, "")}`);
+      if (nBase < SEUIL_IMP) {
+        chip = `<span class="pq-chip neutre">${nul ? "identique" : pts(d)} · trop peu de données (${nombre(nBase)}/${SEUIL_IMP})</span>`;
+      } else {
+        chip = `<span class="pq-chip ${nul ? "neutre" : mieux ? "bon" : "mauvais"}">${nul ? "identique" : pts(d)} · ${nombre(nBase)} calls</span>`;
+        ecarts.push(baisseBonne ? -d : d);
+        phrases.push(nul ? `ne change pas le taux ${suite}` : `${mieux ? "améliore" : "dégrade"} le taux ${suite} de ${pts(Math.abs(d)).replace(/^[+−]/, "")}`);
+      }
     }
     return `<div class="pq-kpi">
       <div class="pq-kpi-nom">${nom}</div>
@@ -6408,7 +6415,7 @@ function vuePrequalif() {
   const premierCall = base.filter((c) => c.datePrequalif && c.jour).map((c) => c.jour).sort()[0];
   const verdictImp = phrases.length
     ? `<div class="pq-verdict ${bonne ? "bon" : "mauvais"}">La préqualif ${phrases.join(", ")}.</div>`
-    : `<div class="pq-verdict neutre">Pas encore de recul : le premier call préqualifié ${premierCall && premierCall >= AUJOURDHUI ? `a lieu le ${jourCourt(premierCall)}` : "n'a pas encore eu lieu"}. Les taux et le verdict apparaissent dès que des calls préqualifiés ont été tenus (la référence est calculée sur les calls d'avant le ${jourCourt(debut)}).</div>`;
+    : `<div class="pq-verdict neutre">Pas encore de verdict : ${premierCall && premierCall >= AUJOURDHUI ? `le premier call préqualifié a lieu le ${jourCourt(premierCall)}` : "trop peu de calls préqualifiés tenus"}. Un taux n'entre dans le verdict qu'à partir de ${SEUIL_IMP} calls dans sa base (la référence est calculée sur les R1 tenus avant le ${jourCourt(debut)}, mise en place de la préqualif).</div>`;
   cibleImpact.innerHTML =
     `<div class="pq-groupe-titre">Étape par étape</div><div class="pq-grille c3">${grilleEtapes}</div>` +
     `<div class="pq-groupe-titre">Résultat global</div><div class="pq-grille c2">${grilleGlobal}</div>` +
