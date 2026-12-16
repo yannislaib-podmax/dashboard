@@ -6224,9 +6224,9 @@ function vuePrequalif() {
   };
 
   const reels = SALES_CALLS.filter(
-    (c) => c.bookingReel && c.prisLeIso && c.contactId != null && ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel) && parFiltresBarre(c)
+    (c) => c.bookingReel && c.prisLeIso && c.contactId != null && natureCall(c) !== null && c.rangR === 1 && parFiltresBarre(c)
   );
-  const debut = reels.filter((c) => c.datePrequalif).map((c) => c.jourPris).sort()[0] || null;
+  const debut =reels.filter((c) => c.datePrequalif).map((c) => c.jourPris).sort()[0] || null;
   // Toggle setter : un setter choisi => ses calls préqualifiés + les calls jamais préqualifiés. Les calls préqualifiés par un autre setter sortent du périmètre.
   const settersPreq = [...new Set(reels.filter((c) => c.prequalifiePar).map((c) => c.prequalifiePar))].sort();
   brancherSalesToggle("prequalif-filtre", settersPreq, () => PREQUALIF_SETTER, (v) => (PREQUALIF_SETTER = v), vuePrequalif);
@@ -6319,13 +6319,22 @@ function vuePrequalif() {
   // 3 KPI, mêmes définitions que la page Closing : show-up global = présents / prévus passés (annulés inclus),
   // taux de closing = ventes / présents, performance funnel = ventes / prévus passés.
   // Ventes = contrats (≥ 1 € encaissé) des contacts de la cohorte, toutes dates de signature confondues.
+  // Périmètre : mêmes calls que la page Closing en mode « Tous » (Closing + Rattrapage, quel que soit le moyen de booking : « Setting » n'est qu'un moyen).
+  // Fenêtre : si une période est choisie, même durée que celle-ci, juste avant le premier call préqualifié ; sinon tout l'historique.
+  const debutRef = (() => {
+    if (!DEBUT || !FIN) return null;
+    const duree = Math.round((enDate(FIN) - enDate(DEBUT)) / JOUR_MS) + 1;
+    return enIso(new Date(enDate(debut) - duree * JOUR_MS));
+  })();
   const historique = SALES_CALLS.filter(
     (c) =>
       c.bookingReel &&
       c.contactId != null &&
-      ["Closing", "Rattrapage", "Setting"].includes(c.typeAppel) &&
+      natureCall(c) !== null &&
+      c.rangR === 1 &&
       c.jour &&
       c.jour < debut &&
+      (!debutRef || c.jour >= debutRef) &&
       !c.datePrequalif &&
       parFiltresBarre(c)
   );
