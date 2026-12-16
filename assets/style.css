@@ -2098,12 +2098,6 @@ tr.total td {
 
 /* Prequalif : impact sur la presence (barres preqalifies vs non preqalifies) */
 .pq-impact { display: grid; gap: 14px; padding: 20px 24px; }
-.pq-barre { display: grid; grid-template-columns: 230px 1fr 64px; gap: 14px; align-items: center; font-size: 14px; color: var(--txt); }
-.pq-barre span small { display: block; font-size: 11px; color: var(--txt3); }
-.pq-barre b { text-align: right; font-size: 16px; color: #fff; font-weight: 600; }
-.pq-barre .st-barre { height: 12px; }
-.pq-barre.preq .st-barre > i { background: linear-gradient(90deg, #2E9E6E, #6FD3A3); }
-.pq-barre.non .st-barre > i { background: rgba(255,255,255,.32); }
 .pq-groupe-titre { margin: 6px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--txt2); }
 .pq-groupe-titre:not(:first-child) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--bord); }
 .pq-verdict { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--bord); font-size: 14px; font-weight: 500; }
@@ -2126,4 +2120,3 @@ tr.total td {
 .pq-verdict.neutre { color: var(--txt2); font-weight: 400; }
 .pq-verdict.bon { color: var(--vert); }
 .pq-verdict.mauvais { color: var(--ambre, #F0B95A); }
-@media (max-width: 720px) { .pq-barre { grid-template-columns: 1fr 64px; } .pq-barre .st-barre { grid-column: 1 / -1; order: 3; } }

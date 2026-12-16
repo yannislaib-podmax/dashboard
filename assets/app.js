@@ -5342,6 +5342,7 @@ function vueSalesClosing() {
   const parCloserRempl = {};
   remplPeriode.forEach((c) => (parCloserRempl[c.closer] = parCloserRempl[c.closer] || []).push(c));
   const lignesRempl = Object.entries(parCloserRempl)
+    .filter(([nom]) => nomActif(nom))
     .map(([nom, liste]) => [nom, remplissageClosing(liste)])
     .sort((a, b) => b[1].prevus - a[1].prevus);
   const barreRempl = (lib, cls, v, volume, seuil) =>
@@ -5402,7 +5403,7 @@ function vueSalesClosing() {
     p.encaisse += c.encaisse || 0;
   });
   Object.keys(parCloser).forEach((n) => Object.assign(parCloser[n], statsCycle(callsParCloser[n])));
-  const lignesCloser = Object.entries(parCloser).sort((a, b) => b[1].encaisse - a[1].encaisse || b[1].ca - a[1].ca);
+  const lignesCloser = Object.entries(parCloser).filter(([nom]) => nomActif(nom) || nom === "Non renseigné").sort((a, b) => b[1].encaisse - a[1].encaisse || b[1].ca - a[1].ca);
 
   const couleurCloser = Object.fromEntries(lignesCloser.map(([nom], i) => [nom, PALETTE[i % PALETTE.length]]));
   const partsCa = lignesCloser.filter(([, p]) => p.encaisse > 0).map(([nom, p]) => [nom, p.encaisse, couleurCloser[nom]]);
@@ -6283,8 +6284,6 @@ function vuePrequalif() {
   const aPrec = precedente ? agreger(precedente) : null;
   const ep = (x, y, baisseBonne) => (x !== null && y !== null ? ecartPoints(x, y, baisseBonne) : null);
   const tTrait = (g) => ratio(g.traites, g.mesurables);
-  const tShowDe = (st) => ratio(st.presents, st.conclus);
-  const tAnnulDe = (st) => ratio(st.annules, st.n);
   const pctSous10 = (g) => ratio(g.sous10, g.delais.length);
 
   const cibleCartes = document.getElementById("prequalif-cartes");
