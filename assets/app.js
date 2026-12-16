@@ -4399,13 +4399,13 @@ const callDuMode = (c) => {
   return SALES_MODE === "rattrapage" ? n === "rattrapage" : SALES_MODE === "tous" ? n !== null : n === "closing";
 };
 // Closing : calls du mode choisi de CALL BOOKED, filtrés période + closer actif + barre.
-// Closers actifs (decision 2026-12-15) : la page Closing ne montre qu'eux (filtre, camemberts, tableaux, KPI). Un call sans
-// closer assigne reste compte dans les totaux. Setting / Prequalif ne sont pas concernes (ils lisent les memes lignes autrement).
+// Closers actifs : seuls eux ont un bouton dans le toggle. Les anciens closers restent dans TOUS les chiffres
+// (KPI, camemberts, tableaux, "Tous"), ils n'ont simplement plus de bouton.
 const CLOSERS_ACTIFS = ["peline yilmaz", "fabrice wamba", "hugo jaillard", "hugo roussel"];
 const closerActif = (c) => !c.closer || CLOSERS_ACTIFS.includes(String(c.closer).trim().toLowerCase());
 const salesCallsClosing = () =>
   SALES_CLOSING_ROWS.filter(
-    (c) => closerActif(c) && callDuMode(c) && dansPeriode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
+    (c) => callDuMode(c) && dansPeriode(c) && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
   );
 
 function salesToggleHtml(noms, actif, attribut) {
@@ -4912,7 +4912,7 @@ function salesCallsClosingPrecedentes() {
   if (!plage) return null;
   const [a, b] = plage;
   return SALES_CLOSING_ROWS.filter(
-    (c) => closerActif(c) && callDuMode(c) && c.jour && c.jour >= a && c.jour <= b && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
+    (c) => callDuMode(c) && c.jour && c.jour >= a && c.jour <= b && parFiltresBarre(c) && (SALES_CLOSER === "tout" || c.closer === SALES_CLOSER)
   );
 }
 
@@ -5175,7 +5175,7 @@ function vueSalesClosing() {
   // Part de la sales team : encaissé des ventes closées (tous types, tous rangs) sur l'encaissé net de TOUS les contrats
   // signés sur la même période (ventes directes, renouvellements, abonnements compris, chiffre de la page Direction).
   const partSales = (() => {
-    const duPerimetre = (c) => closerActif(c) && (c.typeAppel === "Closing" || c.rattrapage === true || c.viaSetting === true) && parFiltresBarre(c) && duCloser(c.closer);
+    const duPerimetre = (c) => (c.typeAppel === "Closing" || c.rattrapage === true || c.viaSetting === true) && parFiltresBarre(c) && duCloser(c.closer);
     const num = somme(SALES_CLOSING_ROWS.filter((c) => duPerimetre(c) && dansPeriode(c)), "encaisse");
     const den = somme(contratsDirectionFiltres(), "caNet");
     let partPrec = null;
@@ -5187,7 +5187,7 @@ function vueSalesClosing() {
     }
     return { num, den, part: den > 0 ? num / den : null, partPrec };
   })();
-  const lignesSolde = Object.entries(SALES_SOLDES).filter(([nom]) => nomActif(nom) && duCloser(nom));
+  const lignesSolde = Object.entries(SALES_SOLDES).filter(([nom]) => duCloser(nom));
   const resteTotal = lignesSolde.reduce((t, [, v]) => t + v.reste, 0);
   const resteNb = lignesSolde.reduce((t, [, v]) => t + v.nb, 0);
   document.getElementById("closing-argent").innerHTML = [
@@ -5298,7 +5298,7 @@ function vueSalesClosing() {
   // ---------- 4 · Faut-il plus de closers ? ----------
   // Tous types de call, tous produits, tous rangs ; ni la barre de filtres ni les toggles type / rang ne s'appliquent.
   // Seul le toggle closer restreint les cartes et le graphique ; les lignes montrent toujours chaque closer.
-  const listeRemplissage = SALES_CLOSING_ROWS.filter((c) => closerActif(c) && natureCall(c) !== null && c.closer);
+  const listeRemplissage = SALES_CLOSING_ROWS.filter((c) => natureCall(c) !== null && c.closer);
   const remplPeriode = listeRemplissage.filter((c) => dansPeriode(c));
   const remplGlobal = remplissageClosing(remplPeriode.filter((c) => duCloser(c.closer)));
   const remplPrec = plagePrec
@@ -5423,7 +5423,7 @@ function vueSalesClosing() {
   // Ce que les closers peuvent encore agir dessus (les no-shows relèvent des setters, pas d'ici). Toutes dates confondues,
   // seul le toggle closer s'applique ; closers actifs uniquement.
   const FENETRE_RELANCE = 30; // jours : au-delà, un lead honoré sans suite n'est plus « à relancer » mais perdu
-  const lignesEq = SALES_CLOSING_ROWS.filter((c) => closerActif(c) && natureCall(c) !== null);
+  const lignesEq = SALES_CLOSING_ROWS.filter((c) => natureCall(c) !== null);
   const vrais = lignesEq.filter((c) => !c.venteSeule && c.jour);
   // Calls à venir et outcomes à renseigner (call passé resté « Confirmé »).
   const aVenirClosing = vrais.filter((c) => c.statut === "Confirmé" && c.jour >= AUJOURDHUI && duCloser(c.closer));
@@ -5447,7 +5447,7 @@ function vueSalesClosing() {
   const ageRel = aRelancer.map((c) => joursDepuis(c.jour));
   const nbRel = [ageRel.filter((a) => a < 7).length, ageRel.filter((a) => a >= 7 && a <= 14).length, ageRel.filter((a) => a > 14).length];
   // Contrats à encaisser : détail nominatif (le total est dans la section 1).
-  const aEncaisser = (SALES_SOLDES_DETAIL || []).filter((k) => nomActif(k.closer) && duCloser(k.closer)).sort((a, b) => b.reste - a.reste);
+  const aEncaisser = (SALES_SOLDES_DETAIL || []).filter((k) => duCloser(k.closer)).sort((a, b) => b.reste - a.reste);
   const resteMax = aEncaisser.length ? aEncaisser[0].reste : 0;
 
   document.getElementById("sales-closing-traiter").innerHTML = [
