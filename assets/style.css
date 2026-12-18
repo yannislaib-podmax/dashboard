@@ -2134,6 +2134,7 @@ tr.total td {
 .lb-ligne { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 12px; }
 .lb-lib { font-size: 13px; font-weight: 700; color: var(--blanc); }
 .lb-lib-large { white-space: nowrap; }
+.sous-titre-cartes { margin-bottom: 16px; }
 .lb-ligne-large { grid-template-columns: 48px 1fr auto; }
 .lb-verdict { margin-top: 20px; width: 100%; box-sizing: border-box; }
 .lb-piste { height: 14px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
