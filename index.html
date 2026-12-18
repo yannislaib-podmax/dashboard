@@ -203,26 +203,26 @@
   <section class="vue" id="vue-leads">
     <div class="titre-vue">
       <h1>Leads</h1>
-      <p class="sous-titre">Combien de leads arrivent, quand, et d'où ils viennent.</p>
+      <p class="sous-titre">Combien de leads entrent, à quels moments, et d'où ils viennent.</p>
     </div>
 
     <p class="convention rv">
-      <strong>Les leads comptent au jour de capture, les calls au jour de la prise du rendez-vous.</strong>
-      Cette page suit ce qui entre et d'où ça vient. La qualité des leads et le pouvoir prédictif du score sont dans la page Score ; le pilotage des calls et des ventes est dans Sales Team.
+      <strong>Un lead compte le jour où il arrive, un call le jour où le rendez-vous est pris.</strong>
+      Cette page suit ce qui entre et d'où ça vient. La qualité des leads est dans la page Score, le suivi des calls et des ventes dans Sales Team.
     </p>
 
     <h3 class="sous-section">1 · Combien de leads et de calls bookés ?</h3>
-    <p class="sous-titre rv">Le volume qui entre et la part qui réserve un call. Leads au jour de capture, calls bookés au jour de prise du rendez-vous.</p>
+    <p class="sous-titre rv">Le volume de leads qui entrent et la part qui réserve un call. Leads et calls n'étant pas comptés à la même date, lis le taux de booking sur une semaine ou un mois, jamais au jour le jour.</p>
     <div id="leads-volume" class="cartes cols-3"></div>
     <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
     <div class="kpi-select" id="kpi-leads-volume-courbe-metrique"></div>
     <div class="glass courbe-carte rv" id="kpi-leads-volume-courbe"></div>
     <h3 class="sous-titre-fort rv">Temporalité de l'acquisition</h3>
-    <p class="sous-titre rv">Leads, calls bookés et ventes regroupés par jour de semaine, semaine du mois ou mois de l'année, pour repérer les temps forts.</p>
+    <p class="sous-titre rv">Quand arrivent les leads ? Leads, calls bookés et ventes regroupés par jour de la semaine, semaine du mois ou mois de l'année, pour repérer les créneaux forts et faibles et y caler le budget. La lecture rapide en dessous les résume.</p>
     <div class="glass histo rv" id="graph-temporalite"></div>
 
     <h3 class="sous-section">2 · D'où viennent-ils ?</h3>
-    <p class="sous-titre rv">Quelle source, quelle campagne, quel contenu rapporte le plus, et avec quelle qualité de leads. Change la dimension et la métrique ; « Score moyen » et « Part A + B » ne comptent que les leads scorés.</p>
+    <p class="sous-titre rv">Quelle source, quelle campagne ou quel contenu ramène le plus, et avec quelle qualité. Choisis la dimension puis la métrique pour changer le classement ; « Score moyen » et « Part A + B » ne comptent que les leads scorés.</p>
     <div class="toggle-granularite" id="tracking-dimension">
       <button type="button" class="actif" data-dimension="source">Source</button>
       <button type="button" data-dimension="canal">Canal</button>
@@ -241,11 +241,12 @@
     </div>
     <div class="glass classement rv" id="tracking-classement"></div>
 
-    <h3 class="sous-titre-fort rv">Calls relancés (acquisition : calls pris sur la période)</h3>
+    <h3 class="sous-titre-fort rv">Calls relancés</h3>
+    <p class="sous-titre rv">Les calls pris après une relance (campagne post ou setter) parmi ceux pris sur la période, sur la même métrique que le classement.</p>
     <div id="tracking-relance" class="cartes cols-2"></div>
 
     <h3 class="sous-titre-fort rv">Répartition</h3>
-    <p class="sous-titre rv">Le CA et les leads, éclatés par la même dimension.</p>
+    <p class="sous-titre rv">Le poids de chaque source, canal, campagne ou contenu dans le CA et dans les leads : repère ceux qui apportent beaucoup de leads mais peu de CA.</p>
     <div class="camemberts" id="tracking-camemberts"></div>
 
   </section>
@@ -697,7 +698,7 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=326"></script>
+<script src="/assets/app.js?v=327"></script>
 <script src="/assets/leads.js?v=5"></script>
 </body>
 </html>
