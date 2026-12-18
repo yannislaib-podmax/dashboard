@@ -6385,7 +6385,9 @@ function vuePrequalif() {
     const preq = liste.filter((c) => c.datePrequalif);
     const preqActifs = actifs.filter((c) => c.datePrequalif);
     // Un call pris il y a moins de 10 min n'est pas encore « en retard » : on ne le compte pas parmi les calls à traiter.
-    const mesurables = actifs.filter((c) => c.datePrequalif || maintenant - Date.parse(c.prisLeIso) > PREQUALIF_DELAI_MIN * 60000);
+    // Règle simple : un call assigné au setter préqualif compte comme préqualifié, même s'il a été annulé ensuite.
+    // Seuls les annulés jamais préqualifiés sortent des calls à traiter.
+    const mesurables = liste.filter((c) => c.datePrequalif || (c.statut !== "Annulé" && maintenant - Date.parse(c.prisLeIso) > PREQUALIF_DELAI_MIN * 60000));
     const jamais = mesurables.filter((c) => !c.datePrequalif);
     const delais = preq.map((c) => (Date.parse(c.datePrequalif) - Date.parse(c.prisLeIso)) / 60000).filter((x) => isFinite(x)).map((x) => Math.max(0, x));
     const sous10 = delais.filter((x) => x <= PREQUALIF_DELAI_MIN).length;
@@ -6398,6 +6400,7 @@ function vuePrequalif() {
     return {
       bookes: liste.length,
       annules: annules.length,
+      annulesSansPreq: annules.filter((c) => !c.datePrequalif).length,
       preq: preq.length,
       delais,
       sous10,
@@ -6429,9 +6432,9 @@ function vuePrequalif() {
   }
 
   cibleCartes.innerHTML = [
-    carte("Calls bookés", nombre(a.bookes), `calls pris sur la période depuis le ${jourCourt(debut)}, dont ${nombre(a.annules)} annulés`, aPrec && aPrec.bookes ? { classe: "stable", texte: `${nombre(aPrec.bookes)} sur la période précédente` } : null),
+    carte("Calls bookés", nombre(a.bookes), `calls pris sur la période depuis le ${jourCourt(debut)} : ${nombre(a.preq)} préqualifié${a.preq > 1 ? "s" : ""} + ${nombre(a.annulesSansPreq)} annulé${a.annulesSansPreq > 1 ? "s" : ""} sans préqualif${a.bookes - a.preq - a.annulesSansPreq > 0 ? ` + ${nombre(a.bookes - a.preq - a.annulesSansPreq)} pas encore traité${a.bookes - a.preq - a.annulesSansPreq > 1 ? "s" : ""}` : ""}`, aPrec && aPrec.bookes ? { classe: "stable", texte: `${nombre(aPrec.bookes)} sur la période précédente` } : null),
     carte("Calls préqualifiés", nombre(a.preq), a.bookes ? `${pourcent(ratio(a.preq, a.bookes))} des calls bookés` : "—", null),
-    carte("% de traitement", a.mesurables ? pourcent(tTrait(a)) : "—", a.mesurables ? `${nombre(a.traites)} préqualifiés sur ${nombre(a.mesurables)} calls non annulés à traiter` : "aucun call à traiter sur la période", aPrec && aPrec.mesurables ? ep(tTrait(a), tTrait(aPrec)) : null),
+    carte("% de traitement", a.mesurables ? pourcent(tTrait(a)) : "—", a.mesurables ? `${nombre(a.traites)} préqualifiés sur ${nombre(a.mesurables)} calls à traiter (annulés jamais préqualifiés exclus)` : "aucun call à traiter sur la période", aPrec && aPrec.mesurables ? ep(tTrait(a), tTrait(aPrec)) : null),
     carte("Calls jamais appelés", nombre(a.jamais), a.mesurables ? `${pourcent(ratio(a.jamais, a.mesurables))} des calls à traiter (non annulés, plus de ${PREQUALIF_DELAI_MIN} min après la prise)` : "—", aPrec && aPrec.mesurables ? ep(ratio(a.jamais, a.mesurables), ratio(aPrec.jamais, aPrec.mesurables), true) : null),
   ].join("");
 
