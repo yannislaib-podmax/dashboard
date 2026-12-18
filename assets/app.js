@@ -3302,11 +3302,8 @@ function rendre() {
   vueEnsemble(lignesPaid, precedentesPaid, lignesPartAds);
   // Page Leads (remplace Funnel et Tracking UTM) : volumes, temporalité, qualité, provenance, score.
   // Toujours Closing + Rattrapage ; la répartition des deux types est affichée dans les cartes.
-  if (typeof vueLeads === "function") {
-    const tousLeads = (ls) => ventesDuCall(appliquerModeAcq(ls, "tous"));
-    const parType = ["closing", "rattrapage"].map((m) => ventesDuCall(appliquerModeAcq(lignesFiltrees(), m)));
-    vueLeads(tousLeads(lignesFiltrees()), tousLeads(lignesPrecedentes()), parType);
-  }
+  // Source unique : assets/leads.js (leads + calls du tracking), plus de lignes ACQUISITION ici.
+  if (typeof vueLeads === "function") vueLeads();
   // Le simulateur vit dans Paid Ads : mêmes lignes et mêmes filtres que la page.
   simulateur(lignesPaid);
   vueJour(lignes);
@@ -4308,6 +4305,21 @@ function trackCourbe(champ, leads, rdv, valeurs) {
 function vueTracking() {
   const cible = document.getElementById("vue-leads"); // le classement de provenance vit dans la page Leads
   if (!cible) return;
+
+  // La page Leads compte toujours Closing + Rattrapage, quel que soit le réglage des autres pages et quel que soit
+  // l'appelant (rendre, toggles, rang) : on force le mode ici, puis on le restaure pour le reste du dashboard.
+  if (ACQ_MODE !== "tous") {
+    const modePrec = ACQ_MODE;
+    ACQ_MODE = "tous";
+    appliquerDonneesTrack();
+    try {
+      vueTracking();
+    } finally {
+      ACQ_MODE = modePrec;
+      appliquerDonneesTrack();
+    }
+    return;
+  }
 
   brancherSalesRangToggle("tracking-rang", () => TRACK_RANG, (v) => (TRACK_RANG = v), vueTracking);
 

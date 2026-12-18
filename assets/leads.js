@@ -9,7 +9,6 @@ let LEADS_ROWS = [];
 let LEADS_ERREUR = "chargement en cours…";
 let LEADS_LIGNES = [];
 let LEADS_PREC = null;
-let LEADS_TYPES = null; // [lignes Closing, lignes Rattrapage]
 
 const LEADS_CLASSES = [
   ["A", "A · Lead chaud"],
@@ -87,23 +86,41 @@ function aggLeads(rows) {
 const leadsNote = (txt) => `<div class="glass message rv">${txt}</div>`;
 const leadsScore1 = (v) => (v === null || v === undefined ? "—" : (Math.round(v * 10) / 10).toString().replace(".", ",") + " / 100");
 
-function vueLeads(lignes, precedentes, parType) {
-  if (lignes !== undefined) {
-    LEADS_LIGNES = lignes;
-    LEADS_PREC = precedentes;
-    LEADS_TYPES = parType || null;
-  }
+// SOURCE UNIQUE de la page Leads pour les volumes : les leads (TRACK_LEADS) et les calls R1 Closing + Rattrapage
+// (TRACK_CLOSING_TOUS + TRACK_RATT, venus de /api/tracking). Les cartes, la courbe, la temporalité, le classement de
+// provenance, les relances et les camemberts comptent donc exactement les mêmes lignes, quel que soit le réglage
+// Closing / Rattrapage des autres pages.
+function leadsLignesTrack(plage) {
+  const dansPlage = plage ? (l) => l.jour && l.jour >= plage[0] && l.jour <= plage[1] : dansPeriode;
+  const leads = parCanalEtProduitTrack(TRACK_LEADS.filter(dansPlage));
+  const rdv = parCanalEtProduitTrack([...TRACK_CLOSING_TOUS, ...TRACK_RATT].filter((r) => r.rangR === 1).filter(dansPlage));
+  const parJour = {};
+  const pt = (j) => (parJour[j] = parJour[j] || { jour: j, leads: 0, rendezVous: 0, rendezVousClosing: 0, rendezVousRattrapage: 0, ventes: 0 });
+  leads.forEach((l) => {
+    if (l.jour) pt(l.jour).leads += 1;
+  });
+  rdv.forEach((r) => {
+    if (!r.jour) return;
+    const p = pt(r.jour);
+    if (!r.venteSeule) {
+      p.rendezVous += 1;
+      if (r.typeAppel === "Rattrapage") p.rendezVousRattrapage += 1;
+      else p.rendezVousClosing += 1;
+    }
+    p.ventes += r.vente || 0;
+  });
+  return Object.values(parJour).sort((a, b) => (a.jour < b.jour ? -1 : 1));
+}
+
+function vueLeads() {
   if (!document.getElementById("vue-leads")) return;
+  LEADS_LIGNES = leadsLignesTrack();
+  const plage = plagePrecedente();
+  LEADS_PREC = plage ? leadsLignesTrack(plage) : null;
   leadsVolume();
   leadsQualite();
-  // Provenance toujours en « Tous » (Closing + Rattrapage), sans toucher au réglage des autres pages.
-  const modePrec = ACQ_MODE;
-  ACQ_MODE = "tous";
-  appliquerDonneesTrack();
+  // Classement de provenance, relances, camemberts (vueTracking force lui-même le mode Closing + Rattrapage).
   vueTracking();
-  ACQ_MODE = modePrec;
-  appliquerDonneesTrack();
-  // classement de provenance (données de /api/tracking + qualité ci-dessous)
   leadsScore();
   // Les blocs ci-dessus viennent d'être reconstruits (innerHTML) : leurs éléments « .rv » sont neufs, jamais observés par
   // l'animation d'apparition (qui ne tourne qu'au changement de page). On la relance, sans rien masquer de ce qui est déjà visible.
@@ -115,12 +132,13 @@ function vueLeads(lignes, precedentes, parType) {
 
 // Répartition Closing / Rattrapage d'une carte de calls : volume et part du total.
 function leadsRepartTypes(total) {
-  if (!LEADS_TYPES) return "calls pris dans la période";
-  const noms = ["Closing", "Rattrapage"];
-  return LEADS_TYPES.map((ls, i) => {
-    const v = somme(ls, "rendezVous");
-    return `<b>${nombre(v)}</b> ${noms[i]} · ${total > 0 ? pourcent(v / total) : "—"}`;
-  }).join("<br>");
+  const lignes = LEADS_LIGNES || [];
+  return [["Closing", "rendezVousClosing"], ["Rattrapage", "rendezVousRattrapage"]]
+    .map(([nom, cle]) => {
+      const v = somme(lignes, cle);
+      return `<b>${nombre(v)}</b> ${nom} · ${total > 0 ? pourcent(v / total) : "—"}`;
+    })
+    .join("<br>");
 }
 
 function leadsVolume() {
