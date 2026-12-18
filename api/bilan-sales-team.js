@@ -157,7 +157,10 @@ function preparer(leadsBrut, callsBrut, contratsBrut) {
   const montantContrat = new Map(contratsBrut.map((k) => [k._id, k.montantTotal || 0]));
   const encaisseContrat = new Map(contratsBrut.map((k) => [k._id, k.caNet || 0]));
   const etendre = contratsAvecFreres(contratsBrut);
-  const liensContrats = (c) => etendre(String(c.contrats || "").split(", ").filter(Boolean));
+  // Contacts dont les ventes ne comptent pas dans la sales team (decision 2026-12-15, meme regle que api/sales-team.js).
+  // Terry Moubamba (5446883) : call d'origine Ryan Khelil, contrats portes par Ramzi. Reste compte dans Acquisition/Tracking.
+  const CONTACTS_HORS_SALES_TEAM = new Set([5446883]);
+  const liensContrats = (c) => (CONTACTS_HORS_SALES_TEAM.has(c.contactId) ? [] : etendre(String(c.contrats || "").split(", ").filter(Boolean)));
   // Regle 2026-12-08 : VENTE = au moins un contrat du groupe avec du cash collecte (montantRecu > 0) ; sinon simple SIGNATURE.
   const groupeEncaisse = (ks) => ks.some((k) => (k.montantRecu || 0) > 0);
 

@@ -883,31 +883,99 @@ function graphiqueCa(lignes) {
 // du mode choisi. Les buckets vides restent dans le résultat (contrairement
 // à tranches7) : un bâton à zéro, par exemple le dimanche, EST l'information
 // recherchée — il ne faut pas le faire disparaître.
+// Clé de regroupement d'un jour selon le mode (même règle pour les volumes et
+// pour le décompte des jours calendaires de chaque bucket).
+function cleTemporalite(d, mode) {
+  if (mode === "jour") return JOURS_SEMAINE_LONGS[(d.getDay() + 6) % 7]; // getDay() : 0=dimanche -> on remet Lundi en premier
+  if (mode === "semaine") return `Semaine ${Math.min(4, Math.ceil(d.getDate() / 7))}`; // jours 29-31 rattachés à la semaine 4
+  return MOIS_LONGS[d.getMonth()];
+}
+
 function bucketsTemporalite(lignes, mode) {
   const ordre = mode === "jour" ? JOURS_SEMAINE_LONGS : mode === "semaine" ? ["Semaine 1", "Semaine 2", "Semaine 3", "Semaine 4"] : MOIS_LONGS;
 
   const parBucket = {};
-  ordre.forEach((cle) => (parBucket[cle] = { cle, leads: 0, rendezVous: 0, ventes: 0 }));
+  ordre.forEach((cle) => (parBucket[cle] = { cle, leads: 0, rendezVous: 0, ventes: 0, nbJours: 0 }));
 
   lignes.forEach((l) => {
     if (!l.jour) return;
-    const d = enDate(l.jour);
-    let cle;
-    if (mode === "jour") {
-      cle = JOURS_SEMAINE_LONGS[(d.getDay() + 6) % 7]; // getDay() : 0=dimanche -> on remet Lundi en premier
-    } else if (mode === "semaine") {
-      cle = `Semaine ${Math.min(4, Math.ceil(d.getDate() / 7))}`; // jours 29-31 rattachés à la semaine 4
-    } else {
-      cle = MOIS_LONGS[d.getMonth()];
-    }
-    const b = parBucket[cle];
+    const b = parBucket[cleTemporalite(enDate(l.jour), mode)];
     if (!b) return;
     b.leads += l.leads || 0;
     b.rendezVous += l.rendezVous || 0;
     b.ventes += l.ventes || 0;
   });
 
+  // Jours calendaires couverts par bucket : un mardi de plus dans la période ne
+  // doit pas faire passer le mardi pour un « temps fort ». Les comparaisons se
+  // font donc par jour couvert (volume moyen par jour), pas en volume brut.
+  const jours = lignes.map((l) => l.jour).filter(Boolean).sort();
+  if (jours.length) {
+    const fin = enDate(jours[jours.length - 1]);
+    for (let d = enDate(jours[0]); d <= fin; d.setDate(d.getDate() + 1)) {
+      const b = parBucket[cleTemporalite(d, mode)];
+      if (b) b.nbJours += 1;
+    }
+  }
+
   return ordre.map((cle) => parBucket[cle]);
+}
+
+// Lecture rapide du graphique : où sont les temps forts ? Un bucket est « fort »
+// s'il fait au moins 20 % de plus que la moyenne par jour, « faible » s'il fait
+// au moins 20 % de moins (indice = moyenne par jour du bucket / moyenne par jour globale).
+function analyseTemporalite(blocs, mode) {
+  const totalJours = blocs.reduce((t, b) => t + b.nbJours, 0);
+  const lire = (champ) => {
+    const total = blocs.reduce((t, b) => t + b[champ], 0);
+    const moyJour = totalJours ? total / totalJours : 0;
+    const lignes = blocs
+      .filter((b) => b.nbJours > 0)
+      .map((b) => ({ b, part: total ? b[champ] / total : 0, indice: moyJour ? b[champ] / b.nbJours / moyJour : 0 }));
+    return { total, lignes };
+  };
+  const leads = lire("leads");
+  const rdv = lire("rendezVous");
+  const ventes = lire("ventes");
+  const phrases = [];
+  const nomBucket = (b) => (mode === "jour" ? b.cle.toLowerCase() : b.cle.toLowerCase());
+  const indiceTxt = (i) => "×" + i.toFixed(1).replace(".", ",");
+
+  const forts = (r) => r.lignes.filter((x) => x.indice >= 1.2).sort((a, b) => b.indice - a.indice);
+  const faibles = (r) => r.lignes.filter((x) => x.indice <= 0.8).sort((a, b) => a.indice - b.indice);
+
+  const phraseVolume = (libelle, r, minTotal) => {
+    if (r.total < minTotal) return null;
+    const f = forts(r).slice(0, 2);
+    const w = faibles(r).slice(0, 2);
+    if (!f.length && !w.length) return `${libelle} : répartition homogène, aucun créneau ne se détache de la moyenne.`;
+    const partFort = f.length ? `temps fort ${f.map((x) => `${nomBucket(x.b)} (${pourcent(x.part)} du total, ${indiceTxt(x.indice)} la moyenne)`).join(", ")}` : "";
+    const partFaible = w.length ? `temps faible ${w.map((x) => `${nomBucket(x.b)} (${pourcent(x.part)}, ${indiceTxt(x.indice)})`).join(", ")}` : "";
+    return `${libelle} : ${[partFort, partFaible].filter(Boolean).join(" ; ")}.`;
+  };
+
+  phrases.push(phraseVolume("Leads", leads, 20));
+  phrases.push(phraseVolume("RDV bookés", rdv, 10));
+
+  // Taux de booking par créneau : RDV bookés / leads (créneaux avec au moins 10 leads).
+  const tauxGlobal = leads.total ? rdv.total / leads.total : null;
+  const tauxBuckets = blocs.filter((b) => b.leads >= 10).map((b) => ({ b, taux: b.rendezVous / b.leads }));
+  if (tauxGlobal !== null && tauxBuckets.length >= 2) {
+    tauxBuckets.sort((a, b) => b.taux - a.taux);
+    const haut = tauxBuckets[0];
+    const bas = tauxBuckets[tauxBuckets.length - 1];
+    if (haut.taux - bas.taux >= 0.05) {
+      phrases.push(
+        `Taux de RDV par lead (moyenne ${pourcent(tauxGlobal)}) : le meilleur est ${nomBucket(haut.b)} à ${pourcent(haut.taux)}, le plus faible ${nomBucket(bas.b)} à ${pourcent(bas.taux)}.`
+      );
+    }
+  }
+
+  if (ventes.total >= 5) phrases.push(phraseVolume("Ventes", ventes, 5));
+  else if (ventes.total > 0) phrases.push(`Ventes : seulement ${nombre(ventes.total)} sur la période, trop peu pour dégager un temps fort.`);
+
+  if (leads.total < 30) phrases.push("Échantillon court : élargis la période pour que ces repères soient fiables.");
+  return phrases.filter(Boolean);
 }
 
 function toggleTemporaliteHtml(modeActuel) {
@@ -960,12 +1028,20 @@ function graphiqueTemporalite(lignes) {
       <span><i class="b-temp-ventes"></i>Ventes</span>
     </div>`;
 
+  const totalLeads = blocs.reduce((t, b) => t + b.leads, 0);
+  const totalRdv = blocs.reduce((t, b) => t + b.rendezVous, 0);
+  const totalVentes = blocs.reduce((t, b) => t + b.ventes, 0);
+  const part = (v, total) => (total ? v / total : null);
+
   const colonnes = blocs
     .map((b) => {
+      const tauxRdv = b.leads ? b.rendezVous / b.leads : null;
       const bulle = `<strong>${b.cle}</strong>
-        <span><i class="p-temp-leads"></i>Leads<b>${nombre(b.leads)}</b></span>
-        <span><i class="p-temp-rdv"></i>RDV bookés<b>${nombre(b.rendezVous)}</b></span>
-        <span><i class="p-temp-ventes"></i>Ventes<b>${nombre(b.ventes)}</b></span>`;
+        <span><i class="p-temp-leads"></i>Leads<b>${nombre(b.leads)} · ${pourcent(part(b.leads, totalLeads))}</b></span>
+        <span><i class="p-temp-rdv"></i>RDV bookés<b>${nombre(b.rendezVous)} · ${pourcent(part(b.rendezVous, totalRdv))}</b></span>
+        <span><i class="p-temp-ventes"></i>Ventes<b>${nombre(b.ventes)} · ${pourcent(part(b.ventes, totalVentes))}</b></span>
+        <span>Taux de RDV par lead<b>${pourcent(tauxRdv)}</b></span>
+        <span>Jours couverts<b>${nombre(b.nbJours)}</b></span>`;
       return `<div class="barre-col"${info(bulle)}>
         <div class="zone">
           <div class="groupe-barres">
@@ -975,11 +1051,20 @@ function graphiqueTemporalite(lignes) {
           </div>
         </div>
         <div class="jour">${b.cle}</div>
+        <div class="jour" style="opacity:.75;font-size:.8em">${pourcent(part(b.leads, totalLeads))} des leads</div>
+        <div class="jour" style="opacity:.75;font-size:.8em">${tauxRdv === null ? "—" : pourcent(tauxRdv) + " en RDV"}</div>
       </div>`;
     })
     .join("");
 
-  cible.innerHTML = toggle + legende + `<div class="histo-barres">${colonnes}</div>`;
+  const phrasesAnalyse = analyseTemporalite(blocs, mode);
+  const analyse = phrasesAnalyse.length
+    ? `<div class="convention rv" style="margin-top:16px"><strong>Lecture rapide.</strong><ul style="margin:8px 0 0 18px;padding:0">${phrasesAnalyse
+        .map((p) => `<li style="margin:4px 0">${p}</li>`)
+        .join("")}</ul><p style="margin:10px 0 0;opacity:.75">Un créneau est « fort » s'il fait au moins 20 % de plus que la moyenne par jour, « faible » s'il fait au moins 20 % de moins. Les volumes sont comparés par jour couvert, pas en brut.</p></div>`
+    : "";
+
+  cible.innerHTML = toggle + legende + `<div class="histo-barres">${colonnes}</div>` + analyse;
   brancherInfobulles(cible);
   rebrancher();
 
@@ -2963,6 +3048,8 @@ function apparitions(racine) {
 function afficherVue(nom) {
   // Ancien onglet Acquisition > Outbound, devenu Sales Team > Setting (anciens favoris).
   if (nom === "outbound") nom = "sales-setting";
+  // Anciens onglets Funnel et Tracking UTM, remplacés par la page Leads (anciens favoris).
+  if (nom === "conversion" || nom === "tracking") nom = "leads";
   document.querySelectorAll(".vue").forEach((v) => v.classList.remove("active"));
   document.querySelectorAll(".sous a").forEach((a) => a.classList.remove("actif"));
 
@@ -2986,7 +3073,7 @@ function afficherVue(nom) {
   if (barre && ancre) {
     ancre.after(barre);
     if (toggleMode) {
-      const premierToggle = vue.querySelector("#coldcall-rang, #funnel-rang, #paid-rang, #tracking-dimension");
+      const premierToggle = vue.querySelector("#coldcall-rang, #paid-rang, #tracking-dimension");
       const description = vue.querySelector(".convention");
       if (toggleMode === zoneAcq && premierToggle) premierToggle.before(toggleMode);
       else if (toggleMode === zoneAcq && description) description.after(toggleMode);
@@ -3115,7 +3202,7 @@ const enTous = () => ACQ_MODE === "tous"; // Closing + Rattrapage melanges
 // Rang applique aux calls des onglets Acquisition : le Rattrapage a des rangs
 // exactement comme le Closing (decision 2026-10-30).
 const rangAcq = (rang, c) => rangAccepte(rang, c);
-const VUES_ACQ_MODE = ["ensemble", "sales-coldcall", "conversion", "tracking"]; // Paid Ads, Outbound, Funnel, Tracking UTM
+const VUES_ACQ_MODE = ["ensemble", "sales-coldcall"]; // Paid Ads, Outbound (Leads : pas de toggle, répartition Closing / Rattrapage dans les cartes)
 // Substitue les compteurs de calls des lignes ACQUISITION par ceux du Diagnostic
 // (champs suffixes "D" renvoyes par /api/acquisition).
 function appliquerModeAcq(lignes, mode = ACQ_MODE) {
@@ -3196,7 +3283,6 @@ function appliquerRangFunnel(lignes, rang = FUNNEL_RANG) {
 function rendre() {
   const lignes = appliquerModeAcq(lignesFiltrees());
   const precedentes = appliquerModeAcq(lignesPrecedentes());
-  brancherSalesRangToggle("funnel-rang", () => FUNNEL_RANG, (v) => (FUNNEL_RANG = v), rendre, true);
   // Funnel = cohorte du jour du call : ventes datees du call (ventesJC), comme les honores (taux de closing coherent).
   const ventesDuCall = (ls) => (ls ? ls.map((l) => ({ ...l, ventes: l.ventesJC ?? l.ventes })) : ls);
   const lignesFunnel = ventesDuCall(appliquerRangFunnel(lignes));
@@ -3214,9 +3300,13 @@ function rendre() {
   // l'acquisition (même périmètre que Tracking UTM).
   const lignesPartAds = appliquerClientsToggle(appliquerRangFunnel(appliquerModeAcq(lignesFiltrees(), ACQ_MODE), PAID_RANG));
   vueEnsemble(lignesPaid, precedentesPaid, lignesPartAds);
-  // Mode « Tous » : même périmètre que le Funnel, mais une fois en Closing seul et une fois en Rattrapage seul.
-  const natureFunnel = enTous() ? ["closing", "rattrapage"].map((m) => ventesDuCall(appliquerRangFunnel(appliquerModeAcq(lignesFiltrees(), m)))) : null;
-  vueConversion(lignesFunnel, precedentesFunnel, natureFunnel);
+  // Page Leads (remplace Funnel et Tracking UTM) : volumes, temporalité, qualité, provenance, score.
+  // Toujours Closing + Rattrapage ; la répartition des deux types est affichée dans les cartes.
+  if (typeof vueLeads === "function") {
+    const tousLeads = (ls) => ventesDuCall(appliquerModeAcq(ls, "tous"));
+    const parType = ["closing", "rattrapage"].map((m) => ventesDuCall(appliquerModeAcq(lignesFiltrees(), m)));
+    vueLeads(tousLeads(lignesFiltrees()), tousLeads(lignesPrecedentes()), parType);
+  }
   // Le simulateur vit dans Paid Ads : mêmes lignes et mêmes filtres que la page.
   simulateur(lignesPaid);
   vueJour(lignes);
@@ -3695,7 +3785,7 @@ function trackRapportR1R2(champ, rdvTous) {
 // n'est pas la vraie source de vérité — à terme, le CA/Ventes doit être lu
 // sur CLIENTS/CONTRATS/PAIEMENTS, une fois le lead rattaché à son
 // enregistrement de vente (chantier à part). Pas touché pour l'instant.
-function trackAgreger(champ, leads, rdv) {
+function trackAgreger(champ, leads, rdv, prec = false) {
   const parValeur = {};
   const point = (cle) => (parValeur[cle] = parValeur[cle] || { leads: 0, rdv: 0, present: 0, conclu: 0, ventes: 0, ca: 0, contracte: 0 });
   const rdvParValeur = {};
@@ -3713,6 +3803,8 @@ function trackAgreger(champ, leads, rdv) {
   });
   // Cycle de vente (capture du lead -> signature) par valeur du canal.
   Object.keys(parValeur).forEach((n) => Object.assign(parValeur[n], statsCycle(rdvParValeur[n] || [], "cycleLead")));
+  // Qualité des leads (score) par valeur, depuis /api/leads (page Leads) : même période, mêmes filtres.
+  if (typeof leadsQualiteDe === "function") Object.keys(parValeur).forEach((n) => Object.assign(parValeur[n], leadsQualiteDe(champ, n, prec)));
 
   return parValeur;
 }
@@ -3748,6 +3840,21 @@ const TRACK_METRIQUES = {
     format: nombre,
     secondaire: (v) => (v.present > 0 ? `${Math.round((v.ventes / v.present) * 100)} % de closing` : null),
   },
+  // Qualité des leads (score iClosed), à la place de l'ancien classement par cycle de vente.
+  score: {
+    titre: "Classement par score moyen",
+    valeur: (v) => v.scoreMoyen,
+    format: (v) => leadsScore1(v),
+    secondaire: (v) => (v.scores > 0 ? `${nombre(v.scores)} scoré${v.scores > 1 ? "s" : ""} sur ${nombre(v.leadsQ)}` : null),
+    ratio: true,
+  },
+  ab: {
+    titre: "Classement par part de leads A + B",
+    valeur: (v) => v.partAB,
+    format: pourcent,
+    secondaire: (v) => (v.scores > 0 ? `${nombre(v.nbAB)} A/B sur ${nombre(v.scores)} scorés` : null),
+    ratio: true,
+  },
   // Cycle de vente : capture du lead -> signature (1er achat). Plus court = meilleur.
   cycle: {
     titre: "Classement par cycle de vente (le plus court en tête)",
@@ -3761,7 +3868,7 @@ const TRACK_METRIQUES = {
 // vide-type pour une valeur UTM qui n'existait pas encore sur la période
 // précédente (pas de ligne du tout pour ce nom-là) : traité comme 0, pas
 // comme "pas de donnée" — "cette source est apparue" est une info en soi.
-const TRACK_VIDE = { leads: 0, rdv: 0, present: 0, conclu: 0, ventes: 0, ca: 0, contracte: 0, cycle: null, cycleN: 0, cycleMed: null };
+const TRACK_VIDE = { leads: 0, rdv: 0, present: 0, conclu: 0, ventes: 0, ca: 0, contracte: 0, cycle: null, cycleN: 0, cycleMed: null, scoreMoyen: null, partAB: null, scores: 0, leadsQ: 0, nbAB: 0 };
 
 function trackClassement(valeurs, parValeurPrec) {
   const cible = document.getElementById("tracking-classement");
@@ -3786,7 +3893,7 @@ function trackClassement(valeurs, parValeurPrec) {
   // Meme logique pour toutes les metriques : part de la source / canal / campagne / content dans le total.
   const LIBELLE_PART = { leads: "des leads", ca: "du CA", present: "des présents", booke: "des calls bookés", ventes: "des ventes" };
   // Le cycle n'est pas un volume : pas de « part du total », on affiche médiane et nombre de ventes.
-  const partDuCa = (val, v) => (def.ordre === "asc" ? def.secondaire(v) : totalMetrique > 0 ? `${pourcent(val / totalMetrique)} ${LIBELLE_PART[TRACK_METRIQUE] || ""}`.trim() : null);
+  const partDuCa = (val, v) => (def.ordre === "asc" || def.ratio ? def.secondaire(v) : totalMetrique > 0 ? `${pourcent(val / totalMetrique)} ${LIBELLE_PART[TRACK_METRIQUE] || ""}`.trim() : null);
 
   const bulle = (nom, v) => `
     <strong>${nom}</strong>
@@ -3795,6 +3902,7 @@ function trackClassement(valeurs, parValeurPrec) {
     <span>Call présent<b>${nombre(v.present)}</b></span>
     <span>CA encaissé<b>${euros(v.ca)}</b></span>
     <span>CA contracté<b>${euros(v.contracte)}</b></span>
+    ${v.scores > 0 ? `<span>Score moyen<b>${leadsScore1(v.scoreMoyen)}</b></span><span>Part A + B<b>${pourcent(v.partAB)} (${nombre(v.scores)} scorés)</b></span>` : ""}
     ${v.cycleN > 0 ? `<span>Cycle de vente<b>${jours1(v.cycle)} (${v.cycleN} vente${v.cycleN > 1 ? "s" : ""})</b></span>` : ""}
     ${v.conclu > 0 ? `<span class="bulle-pied">${Math.round((v.ventes / v.conclu) * 100)} % de closing · ${Math.round((v.present / v.conclu) * 100)} % de présence</span>` : ""}`;
 
@@ -4198,7 +4306,7 @@ function trackCourbe(champ, leads, rdv, valeurs) {
 }
 
 function vueTracking() {
-  const cible = document.getElementById("vue-tracking");
+  const cible = document.getElementById("vue-leads"); // le classement de provenance vit dans la page Leads
   if (!cible) return;
 
   brancherSalesRangToggle("tracking-rang", () => TRACK_RANG, (v) => (TRACK_RANG = v), vueTracking);
@@ -4226,7 +4334,7 @@ function vueTracking() {
 
   const cartesCible = document.getElementById("tracking-cartes");
   // Bandeau de contexte (les totaux et taux de reference sont sur la page Funnel) ; libelles alignes sur le Funnel.
-  cartesCible.innerHTML = [
+  if (cartesCible) cartesCible.innerHTML = [
     carteInfo("Leads", nombre(leads.length), trackBulleRepartition("Leads", valeurs, "leads", nombre), ecartLeads, null, REF.lead),
     carteInfo("Rendez-vous pris", nombre(nbRdvClosing(rdv)), trackBulleRepartition("Rendez-vous pris", valeurs, "rdv", nombre), ecartRdv, null, REF.prise),
     carteInfo("RDV conclus", nombre(totalConclus), trackBulleRepartition("RDV conclus", valeurs, "conclu", nombre), ecartConclus, null, REF.prise),
@@ -4234,7 +4342,7 @@ function vueTracking() {
     carteInfo("Ventes", nombre(totalVentes), trackBulleRepartition("Ventes", valeurs, "ventes", nombre), ecartVentes, sousChiffre("Signatures", nombre(totalSignatures)), REF.signature),
     carteInfo("CA encaissé", euros(totalCa), trackBulleRepartition("CA encaissé", valeurs, "ca", euros), ecartCa, sousChiffre("Contracté", euros(totalContracte)), REF.signature),
   ].join("");
-  brancherInfobulles(cartesCible);
+  if (cartesCible) brancherInfobulles(cartesCible);
 
   // Calls relancés : par une campagne post (champ « Relancé par ») ou par un setter (contact suivi par un setter).
   // Même périmètre que les cartes du dessus (période, filtres, rang), source d'origine inchangée.
@@ -4242,7 +4350,7 @@ function vueTracking() {
   if (zoneRelance) {
     // Suit le même toggle que le classement (TRACK_METRIQUE) : même métrique, même part du total.
     const defRel = TRACK_METRIQUES[TRACK_METRIQUE];
-    const LIBELLE_REL = { leads: "Leads", booke: "Call booké", present: "Call honoré", ventes: "Ventes", ca: "CA encaissé", cycle: "Cycle de vente" };
+    const LIBELLE_REL = { leads: "Leads", booke: "Call booké", present: "Call honoré", ventes: "Ventes", ca: "CA encaissé", cycle: "Cycle de vente", score: "Score moyen", ab: "Part A + B" };
     const LIBELLE_PART_REL = { leads: "des leads", ca: "du CA", present: "des présents", booke: "des calls bookés", ventes: "des ventes" };
     const aggRel = (lignesRdv, lignesLeads) => ({
       ...statsCycle(lignesRdv, "cycleLead"),
@@ -4280,8 +4388,8 @@ function vueTracking() {
     const rdvSetter = rdv.filter((r) => r.viaSetter === true);
     const leadsSetter = leads.filter((l) => l.viaSetter === true);
     zoneRelance.innerHTML = [
-      carteRelance("Relancés par une campagne post (acquisition)", aggRel(rdvPost, []), TRACK_METRIQUE !== "leads", detailRel(rdvPost, [], "relance")),
-      carteRelance("Relancés par le setter (acquisition)", aggRel(rdvSetter, leadsSetter), true,detailRel(rdvSetter, TRACK_METRIQUE === "leads" ? leadsSetter : [], "setterNom")),
+      carteRelance("Relancés par une campagne post (acquisition)", aggRel(rdvPost, []), TRACK_METRIQUE !== "leads" && !defRel.ratio, detailRel(rdvPost, [], "relance")),
+      carteRelance("Relancés par le setter (acquisition)", aggRel(rdvSetter, leadsSetter), !defRel.ratio,detailRel(rdvSetter, TRACK_METRIQUE === "leads" ? leadsSetter : [], "setterNom")),
     ].join("");
   }
 
@@ -4289,7 +4397,7 @@ function vueTracking() {
   // comparer chaque valeur UTM à elle-même d'une période à l'autre dans le
   // classement et les camemberts (pas juste un total global comme sur les
   // cartes ci-dessus).
-  const parValeurPrec = precedentes ? trackAgreger(champ, precedentes.leads, precedentes.rdv) : null;
+  const parValeurPrec = precedentes ? trackAgreger(champ, precedentes.leads, precedentes.rdv, true) : null;
 
   trackClassement(valeurs, parValeurPrec);
   trackCourbe(champ, leads, rdv, valeurs);
@@ -5092,6 +5200,10 @@ function statsClosingPlus(liste) {
     presenceGlobale: ratio(honoresPasses, passes.length),
     // Performance du funnel : ventes sur tous les RDV prevus passes (annules, absents et sans suite inclus).
     perfFunnel: ratio(s.ventes, passes.length),
+    // Cash encaissé rapporté à chaque unité de travail.
+    cashParBooke: ratio(s.encaisse, s.rdv),
+    cashParPresent: ratio(s.encaisse, s.honores),
+    cashParVente: ratio(s.encaisse, s.ventes),
   };
 }
 
@@ -5154,7 +5266,11 @@ function vueSalesClosing() {
   const modeTous = SALES_MODE === "tous";
   const parNature = [calls.filter((c) => natureCall(c) === "closing"), calls.filter((c) => natureCall(c) === "rattrapage")].map((l) => salesStatsCallsClosing(l));
   const NOMS_NATURE = ["Closing", "Rattrapage"];
-  const repart = (cle, format = nombre) => parNature.map((p, i) => `<b>${format(p[cle])}</b> ${NOMS_NATURE[i]}`).join("<br>");
+  // Volume ET part de chaque type de call dans le total de la carte.
+  const repart = (cle, format = nombre) => {
+    const tot = parNature.reduce((t, p) => t + (p[cle] || 0), 0);
+    return parNature.map((p, i) => `<b>${format(p[cle])}</b> ${NOMS_NATURE[i]} · ${tot > 0 ? pourcent((p[cle] || 0) / tot) : "—"}`).join("<br>");
+  };
   const typeCall = SALES_MODE === "rattrapage" ? "Rattrapage" : "Closing";
   // Detail Closing / Rattrapage sous chaque taux (mode « Tous » uniquement), en une ligne.
   const parNatureP = [calls.filter((c) => natureCall(c) === "closing"), calls.filter((c) => natureCall(c) === "rattrapage")].map((l) => statsClosingPlus(l));
@@ -5214,6 +5330,16 @@ function vueSalesClosing() {
       partSales.part !== null && partSales.partPrec !== null ? ecartPart(partSales.part, partSales.partPrec) : null
     ),
   ].join("");
+  const zoneCash = document.getElementById("closing-cash");
+  if (zoneCash) {
+    const cashCarte = (lib, cle, note) =>
+      carte(lib, s[cle] === null ? "—" : euros(Math.round(s[cle])), note + suffixeRang + repartTaux(cle, (v) => euros(Math.round(v))), sPrec && s[cle] !== null && sPrec[cle] !== null ? ecartDe(s[cle], sPrec[cle], "salesCash") : null, REF.signature);
+    zoneCash.innerHTML = [
+      cashCarte("Cash par call booké", "cashParBooke", `${euros(s.encaisse)} encaissés sur ${nombre(rdv)} RDV prévus`),
+      cashCarte("Cash par call présent", "cashParPresent", `${euros(s.encaisse)} encaissés sur ${nombre(honores)} RDV honorés`),
+      cashCarte("Cash par vente", "cashParVente", `${euros(s.encaisse)} encaissés sur ${nombre(ventes)} vente${ventes > 1 ? "s" : ""}`),
+    ].join("");
+  }
   document.getElementById("closing-rapporte").innerHTML = [
     carte(
       "Taux de collecte",
@@ -5373,6 +5499,9 @@ function vueSalesClosing() {
     perfFunnel: { libelleCourt: "Performance funnel (ventes / prévus)", format: pourcent, decimal: true },
     closing: { libelleCourt: "Taux de closing", format: pourcent, decimal: true },
     panier: { libelleCourt: "Panier moyen", format: euros },
+    cashParBooke: { libelleCourt: "Cash par call booké", format: euros },
+    cashParPresent: { libelleCourt: "Cash par call présent", format: euros },
+    cashParVente: { libelleCourt: "Cash par vente", format: euros },
     cycle: { libelleCourt: "Cycle de vente (jours)", format: jours1, decimal: true },
     agenda: { libelleCourt: "Remplissage de l'agenda", format: pourcent, decimal: true },
     reel: { libelleCourt: "Remplissage réel", format: pourcent, decimal: true },
@@ -5383,6 +5512,7 @@ function vueSalesClosing() {
   const calculCalls = (cle, bl) => statsClosingPlus(calls.filter((c) => dansBloc(c.jour, bl)))[cle];
   const joursCalls = calls.map((c) => c.jour);
   graphe("kpi-closing-resultat", "encaisse", [["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]], ["Collecte, panier, cycle", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-cash", "cashParPresent", [["Cash par unité", ["cashParBooke", "cashParPresent", "cashParVente"]]], joursCalls, calculCalls);
   graphe("kpi-closing-volume", "rdv", [["Volumes", ["rdv", "conclus", "honores"]]], joursCalls, calculCalls);
   graphe("kpi-closing-perte", "closing", [["Taux", ["annulation", "show", "closing", "presenceGlobale", "perfFunnel"]]], joursCalls, calculCalls);
   graphe("kpi-closing-remplissage", "agenda", [["Remplissage", ["agenda", "reel"]]], remplFiltre.map((c) => c.jour), (cle, bl) => remplissageClosing(remplFiltre.filter((c) => dansBloc(c.jour, bl)))[cle]);
@@ -6824,6 +6954,7 @@ async function charger() {
     brancherCanalProduit();
     brancherAcqMode();
     brancherTracking();
+    if (typeof chargerLeads === "function") chargerLeads(); // non bloquant : la page Leads se remplit à l'arrivée des données
     rendre();
 
     const heure = new Date(donnees.genereLe).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });

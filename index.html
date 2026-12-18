@@ -20,7 +20,7 @@
 
 <!-- ?v= à incrémenter à chaque modification des assets : sans ça, impossible de
      savoir si le navigateur sert la nouvelle version ou l'ancienne en cache. -->
-<link rel="stylesheet" href="/assets/style.css?v=82">
+<link rel="stylesheet" href="/assets/style.css?v=83">
 </head>
 <body>
 
@@ -54,8 +54,8 @@
       <div class="sous"><div class="sous-interieur">
         <a href="#ensemble"   data-vue="ensemble"   class="actif">Paid Ads</a>
         <a href="#sales-coldcall" data-vue="sales-coldcall">Outbound</a>
-        <a href="#conversion" data-vue="conversion">Funnel</a>
-        <a href="#tracking"  data-vue="tracking">Tracking UTM</a>
+        <a href="#leads" data-vue="leads">Leads</a>
+        <a href="#score" data-vue="score">Score</a>
       </div></div>
     </div>
 
@@ -199,46 +199,81 @@
 
   </section>
 
-  <!-- ---------- Conversion (funnel) ---------- -->
-  <section class="vue" id="vue-conversion">
+  <!-- ---------- Leads ---------- -->
+  <section class="vue" id="vue-leads">
     <div class="titre-vue">
-      <h1>Funnel</h1>
-      <p class="sous-titre">Du lead à la vente : où les gens avancent, où ils se perdent. Vue par cohorte : les ventes sont rattachées au jour du call pris (comme les honorés), donc les périodes récentes peuvent encore progresser. Le pilotage par signature est dans Paid Ads.</p>
+      <h1>Leads</h1>
+      <p class="sous-titre">Combien de leads arrivent, quand, et d'où ils viennent.</p>
     </div>
 
     <p class="convention rv">
-      <strong>Même convention que Paid Ads :</strong> chaque événement
-      compte le jour où il s'est produit, donc les taux se lisent en tendance
-      sur une semaine ou un mois, jamais au jour le jour. Les filtres
-      (période, canal, produit, source) sont communs aux deux onglets.
+      <strong>Les leads comptent au jour de capture, les calls au jour de la prise du rendez-vous.</strong>
+      Cette page suit ce qui entre et d'où ça vient. La qualité des leads et le pouvoir prédictif du score sont dans la page Score ; le pilotage des calls et des ventes est dans Sales Team.
     </p>
 
-    <div class="toggle-granularite" id="funnel-rang"></div>
-
-    <h2 class="section">Funnel</h2>
-    <p class="sous-titre rv">Du lead à la vente, étape par étape.</p>
-    <div id="conv" class="cartes cols-6 alignees"></div>
-    <div class="cartes cartes-etroit" id="qualite"></div>
-
-    <h3 class="sous-section">Évolution des KPI</h3>
-    <p class="sous-titre rv">L'évolution dans le temps de chaque KPI des cartes ci-dessus, un à la fois : choisis la catégorie puis le KPI, et jour, semaine ou mois. Une période sans dénominateur n'est pas tracée pour les taux.</p>
-    <div class="kpi-select" id="kpi-funnel-courbe-metrique"></div>
-    <div class="glass courbe-carte rv" id="kpi-funnel-courbe"></div>
-
-    <h3 class="sous-section">Temporalité de l'acquisition</h3>
-    <p class="sous-titre rv">Leads, RDV bookés et ventes, regroupés par jour de semaine, semaine du mois ou mois de l'année — pour repérer les créneaux les plus (ou les moins) performants et ajuster le budget en conséquence.</p>
+    <h3 class="sous-section">1 · Combien de leads et de calls bookés ?</h3>
+    <p class="sous-titre rv">Le volume qui entre et la part qui réserve un call. Leads au jour de capture, calls bookés au jour de prise du rendez-vous.</p>
+    <div id="leads-volume" class="cartes cols-3"></div>
+    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
+    <div class="kpi-select" id="kpi-leads-volume-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-leads-volume-courbe"></div>
+    <h3 class="sous-titre-fort rv">Temporalité de l'acquisition</h3>
+    <p class="sous-titre rv">Leads, calls bookés et ventes regroupés par jour de semaine, semaine du mois ou mois de l'année, pour repérer les temps forts.</p>
     <div class="glass histo rv" id="graph-temporalite"></div>
 
-    <h3 class="sous-section">Entonnoir</h3>
-    <p class="sous-titre rv">Chaque étage rapporté au précédent, et la chaîne complète en bas.</p>
+    <h3 class="sous-section">2 · D'où viennent-ils ?</h3>
+    <p class="sous-titre rv">Quelle source, quelle campagne, quel contenu rapporte le plus, et avec quelle qualité de leads. Change la dimension et la métrique ; « Score moyen » et « Part A + B » ne comptent que les leads scorés.</p>
+    <div class="toggle-granularite" id="tracking-dimension">
+      <button type="button" class="actif" data-dimension="source">Source</button>
+      <button type="button" data-dimension="canal">Canal</button>
+      <button type="button" data-dimension="campagne">Campagne</button>
+      <button type="button" data-dimension="term">Term (ad set)</button>
+      <button type="button" data-dimension="content">Content</button>
+    </div>
+    <div class="toggle-granularite" id="tracking-metrique">
+      <button type="button" data-metrique="leads">Leads</button>
+      <button type="button" data-metrique="booke">Call booké</button>
+      <button type="button" data-metrique="present">Présents + taux de show</button>
+      <button type="button" data-metrique="ventes">Ventes + taux de closing</button>
+      <button type="button" class="actif" data-metrique="ca">CA encaissé</button>
+      <button type="button" data-metrique="score">Score moyen</button>
+      <button type="button" data-metrique="ab">Part A + B</button>
+    </div>
+    <div class="glass classement rv" id="tracking-classement"></div>
 
-    <div class="glass entonnoir rv" id="entonnoir"></div>
+    <h3 class="sous-titre-fort rv">Calls relancés (acquisition : calls pris sur la période)</h3>
+    <div id="tracking-relance" class="cartes cols-2"></div>
 
-    <h3 class="sous-section">Où ça se perd</h3>
-    <p class="sous-titre rv">Tout ce qui n'est pas vert est une déperdition. La taille du quartier dit <em>combien</em> de monde s'y perd ; le taux sous chaque intitulé dit <em>quelle proportion</em>.</p>
+    <h3 class="sous-titre-fort rv">Répartition</h3>
+    <p class="sous-titre rv">Le CA et les leads, éclatés par la même dimension.</p>
+    <div class="camemberts" id="tracking-camemberts"></div>
 
-    <div class="camemberts" id="camemberts-conv"></div>
+  </section>
 
+  <!-- ---------- Score ---------- -->
+  <section class="vue" id="vue-score">
+    <div class="titre-vue">
+      <h1>Score</h1>
+      <p class="sous-titre">La qualité des leads selon le score iClosed, et si ce score prédit les ventes.</p>
+    </div>
+
+    <p class="convention rv">
+      <strong>Tout est compté par lead, au jour de capture du lead</strong> (pas par call comme Sales Team) :
+      les leads récents n'ont pas encore eu le temps de réserver, venir ou acheter, donc compare des périodes de même ancienneté.
+      Les leads sans score sont exclus des moyennes et des pourcentages de score, et montrés à part (couverture du score).
+    </p>
+
+    <h3 class="sous-section">1 · Quelle qualité ont-ils ?</h3>
+    <p class="sous-titre rv">Le score iClosed (0-100) et sa classe : A chaud (85-100), B qualifié (65-84), C tiède (45-64), D froid (moins de 45). Une période dont moins de la moitié des leads sont scorés n'est pas tracée dans la courbe.</p>
+    <div id="leads-qualite" class="cartes cols-4"></div>
+    <div id="leads-classes" class="cartes cols-4 cartes-taux"></div>
+    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
+    <div class="kpi-select" id="kpi-leads-qualite-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-leads-qualite-courbe"></div>
+
+    <h3 class="sous-section">2 · Est-ce que le score prédit les ventes ?</h3>
+    <p class="sous-titre rv">Le devenir des leads de chaque classe, du lead au cash. Compté par lead (Closing + Rattrapage), donc légèrement différent de Sales Team qui compte par call. Annulation, présence global et performance funnel ne comptent que les rendez-vous passés ; show = honorés ÷ conclus ; closing = ventes ÷ honorés ; vente = au moins 1 € encaissé, signature = contrat existant.</p>
+    <div id="leads-predictif"></div>
   </section>
 
   <!-- ---------- Pilotage quotidien ---------- -->
@@ -271,56 +306,6 @@
     <div class="glass cadre-table rv" id="quot-table"></div>
   </section>
 
-  <!-- ---------- Tracking UTM ---------- -->
-  <section class="vue" id="vue-tracking">
-    <div class="titre-vue">
-      <h1>Tracking UTM</h1>
-      <p class="sous-titre">Quelle source, quelle campagne, quel contenu rapporte le plus — lead par lead, rendez-vous par rendez-vous. Ventes et CA sont rattachés au jour du call pris (cohorte) : les périodes récentes peuvent encore progresser. Le pilotage par signature est dans Paid Ads.</p>
-    </div>
-
-    <p class="convention rv">
-      <strong>Chaque lead et chaque rendez-vous ne comptent qu'une fois.</strong>
-      Changer de dimension (Source / Canal / Campagne / Term / Content) ne change pas les
-      volumes totaux : ça change seulement la façon de les découper. Le CA
-      encaissé (avant frais, remboursements déduits) est daté du jour de
-      signature du contrat ; le contracté est rappelé en dessous.
-    </p>
-
-    <div class="toggle-granularite" id="tracking-dimension">
-      <button type="button" class="actif" data-dimension="source">Source</button>
-      <button type="button" data-dimension="canal">Canal</button>
-      <button type="button" data-dimension="campagne">Campagne</button>
-      <button type="button" data-dimension="term">Term (ad set)</button>
-      <button type="button" data-dimension="content">Content</button>
-    </div>
-    <div class="toggle-granularite" id="tracking-rang"></div>
-
-    <div id="tracking-cartes" class="cartes cols-6 alignees"></div>
-
-    <h3 class="sous-section">Classement</h3>
-    <p class="sous-titre rv">Le meilleur en haut. Change la métrique pour voir un autre classement, sur la même dimension.</p>
-    <div class="toggle-granularite" id="tracking-metrique">
-      <button type="button" data-metrique="leads">Leads</button>
-      <button type="button" data-metrique="booke">Call booké</button>
-      <button type="button" data-metrique="present">Présents + taux de show</button>
-      <button type="button" data-metrique="ventes">Ventes + taux de closing</button>
-      <button type="button" class="actif" data-metrique="ca">CA encaissé</button>
-      <button type="button" data-metrique="cycle">Cycle de vente</button>
-    </div>
-    <div class="glass classement rv" id="tracking-classement"></div>
-
-    <h3 class="sous-section">Calls relancés (acquisition : calls pris sur la période)</h3>
-    <div id="tracking-relance" class="cartes cols-2"></div>
-
-    <h3 class="sous-section">Évolution</h3>
-    <p class="sous-titre rv">Le top 5 de la dimension active, dans le temps, sur la même métrique que le classement.</p>
-    <div class="glass courbe-carte rv" id="tracking-courbe"></div>
-
-    <h3 class="sous-section">Répartition</h3>
-    <p class="sous-titre rv">Le CA et les leads, éclatés par la même dimension.</p>
-    <div class="camemberts" id="tracking-camemberts"></div>
-  </section>
-
   <section class="vue" id="vue-sales-closing">
     <div class="titre-vue">
       <h1>Sales Team — Closing</h1>
@@ -346,6 +331,11 @@
     <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
     <div class="kpi-select" id="kpi-closing-resultat-courbe-metrique"></div>
     <div class="glass courbe-carte rv" id="kpi-closing-resultat-courbe"></div>
+    <h3 class="sous-titre-fort rv">Ce que rapporte chaque call</h3>
+    <p class="sous-titre rv">Le cash encaissé rapporté au travail fourni : par call booké, par call présent et par vente. Le cash par lead est dans la page Score.</p>
+    <div id="closing-cash" class="cartes cols-3"></div>
+    <div class="kpi-select" id="kpi-closing-cash-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-closing-cash-courbe"></div>
 
     <h3 class="sous-section">2 · Qu'avaient-ils à traiter ?</h3>
     <p class="sous-titre rv">Le volume de calls : prévus, conclus (honorés ou no-show) et honorés.</p>
@@ -707,6 +697,7 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=319"></script>
+<script src="/assets/app.js?v=326"></script>
+<script src="/assets/leads.js?v=5"></script>
 </body>
 </html>

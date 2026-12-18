@@ -2120,3 +2120,8 @@ tr.total td {
 .pq-verdict.neutre { color: var(--txt2); font-weight: 400; }
 .pq-verdict.bon { color: var(--vert); }
 .pq-verdict.mauvais { color: var(--ambre, #F0B95A); }
+
+/* ---------- Page Leads : tableaux dont la 2e colonne est un chiffre (pas un libellé) ---------- */
+#vue-leads th:nth-child(2), #vue-leads td:nth-child(2) { text-align: right; }
+#vue-leads td small { color: var(--txt3); font-size: 11px; margin-left: 4px; }
+#vue-leads .cadre-table { margin-bottom: 8px; }
