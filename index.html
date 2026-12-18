@@ -20,7 +20,7 @@
 
 <!-- ?v= à incrémenter à chaque modification des assets : sans ça, impossible de
      savoir si le navigateur sert la nouvelle version ou l'ancienne en cache. -->
-<link rel="stylesheet" href="/assets/style.css?v=83">
+<link rel="stylesheet" href="/assets/style.css?v=84">
 </head>
 <body>
 
@@ -272,9 +272,45 @@
     <div class="kpi-select" id="kpi-leads-qualite-courbe-metrique"></div>
     <div class="glass courbe-carte rv" id="kpi-leads-qualite-courbe"></div>
 
-    <h3 class="sous-section">2 · Est-ce que le score prédit les ventes ?</h3>
-    <p class="sous-titre rv">Le devenir des leads de chaque classe, du lead au cash. Compté par lead (Closing + Rattrapage), donc légèrement différent de Sales Team qui compte par call. Annulation, présence global et performance funnel ne comptent que les rendez-vous passés ; show = honorés ÷ conclus ; closing = ventes ÷ honorés ; vente = au moins 1 € encaissé, signature = contrat existant.</p>
-    <div id="leads-predictif"></div>
+    <h3 class="sous-section">2 · Le score prédit-il qu'ils réservent ?</h3>
+    <p class="sous-titre rv">Du lead au call booké : la part des leads de chaque classe qui réserve un call, et la part qui n'en réserve aucun.</p>
+    <div id="score-reserve" class="lb-grille"></div>
+    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
+    <div class="kpi-select" id="kpi-score-reserve-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-score-reserve-courbe"></div>
+
+    <h3 class="sous-section">3 · Viennent-ils au call ?</h3>
+    <p class="sous-titre rv">Une fois le rendez-vous pris : la part qui annule, celle qui se présente. Annulation = annulés ÷ RDV prévus passés ; show = honorés ÷ conclus (honorés + no-show) ; présence global = honorés ÷ tous les RDV prévus passés, annulés compris.</p>
+    <div id="score-venue" class="lb-grille"></div>
+    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
+    <div class="kpi-select" id="kpi-score-venue-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-score-venue-courbe"></div>
+
+    <h3 class="sous-section">4 · Achètent-ils ?</h3>
+    <p class="sous-titre rv">Du call à la vente. Vente = au moins 1 € encaissé, signature = contrat existant. Closing = ventes ÷ honorés ; performance funnel = ventes ÷ RDV prévus passés.</p>
+    <div id="score-achat" class="lb-grille"></div>
+    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
+    <div class="kpi-select" id="kpi-score-achat-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-score-achat-courbe"></div>
+
+    <h3 class="sous-section">5 · Combien rapportent-ils ?</h3>
+    <p class="sous-titre rv">Le cash encaissé net ramené à chaque unité de travail, par classe de score, et le panier moyen contracté.</p>
+    <div id="score-argent" class="lb-grille"></div>
+    <h3 class="sous-titre-fort rv">Évolution des KPI</h3>
+    <div class="kpi-select" id="kpi-score-argent-courbe-metrique"></div>
+    <div class="glass courbe-carte rv" id="kpi-score-argent-courbe"></div>
+
+    <h3 class="sous-section">6 · Qu'achètent-ils ?</h3>
+    <p class="sous-titre rv">Les produits achetés, avec la répartition par classe de score de leurs acheteurs. Un produit cher acheté surtout par des A et B confirme l'intérêt du score.</p>
+    <div id="score-produits" ></div>
+
+    <h3 class="sous-section">7 · Le score est-il utile ?</h3>
+    <p class="sous-titre rv">Les leads A + B face aux C + D sur les trois mesures qui comptent, avec un verdict.</p>
+    <div id="score-utile" ></div>
+
+    <h3 class="sous-section">8 · Que reste-t-il à traiter ?</h3>
+    <p class="sous-titre rv">Les leads chauds ou qualifiés (A et B) qui n'ont encore réservé aucun call : le stock à faire traiter en priorité par les setters, toutes périodes confondues. Seuls les filtres canal, produit et source s'appliquent.</p>
+    <div id="score-traiter" class="cartes cols-3"></div>
   </section>
 
   <!-- ---------- Pilotage quotidien ---------- -->
@@ -698,7 +734,7 @@
   <div id="erreur"></div>
 </main>
 
-<script src="/assets/app.js?v=327"></script>
-<script src="/assets/leads.js?v=5"></script>
+<script src="/assets/app.js?v=328"></script>
+<script src="/assets/leads.js?v=7"></script>
 </body>
 </html>

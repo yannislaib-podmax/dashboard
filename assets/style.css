@@ -2125,3 +2125,25 @@ tr.total td {
 #vue-leads th:nth-child(2), #vue-leads td:nth-child(2) { text-align: right; }
 #vue-leads td small { color: var(--txt3); font-size: 11px; margin-left: 4px; }
 #vue-leads .cadre-table { margin-bottom: 8px; }
+
+/* ---------- Page Score : cartes « une barre par classe » ---------- */
+.lb-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.lb-carte { padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
+.lb-titre { font-size: 17px; font-weight: 800; color: var(--blanc); }
+.lb-sous { font-size: 12px; color: var(--txt3); margin-top: -8px; }
+.lb-ligne { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 12px; }
+.lb-lib { font-size: 13px; font-weight: 700; color: var(--blanc); }
+.lb-lib-large { white-space: nowrap; }
+.lb-piste { height: 14px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.lb-barre { display: block; height: 100%; border-radius: 999px; }
+.lb-val { font-size: 14px; font-weight: 800; color: var(--blanc); text-align: right; min-width: 64px; display: flex; flex-direction: column; line-height: 1.15; }
+.lb-val small { font-size: 10.5px; font-weight: 500; color: var(--txt3); margin-top: 2px; }
+.lb-pied { margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; color: var(--txt2); }
+.lb-pied b { color: var(--blanc); }
+.lb-large { padding: 22px 24px; }
+.lb-ligne-produit { grid-template-columns: 150px 1fr auto; }
+.lb-pile { display: flex; gap: 2px; background: transparent; height: 22px; }
+.lb-pile i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; min-width: 16px; border-radius: 6px; }
+.lb-legende { display: flex; gap: 16px; font-size: 12px; color: var(--txt2); }
+.lb-legende i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+@media (max-width: 700px) { .lb-ligne-produit { grid-template-columns: 90px 1fr auto; } }

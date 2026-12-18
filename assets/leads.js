@@ -74,6 +74,12 @@ function aggLeads(rows) {
   o.presence = leadsRat(o.honores, o.passes);
   o.closing = leadsRat(o.ventes, o.honores);
   o.perfFunnel = leadsRat(o.ventes, o.passes);
+  o.partSign = leadsRat(o.signatures, o.leads);
+  o.sansCall = leadsRat(o.leads - o.leadsRdv, o.leads);
+  o.cashLead = leadsRat(o.cash, o.leads);
+  o.cashBooke = leadsRat(o.cash, o.pris);
+  o.cashHonore = leadsRat(o.cash, o.honores);
+  o.panier = leadsRat(o.ca, o.signatures);
   return o;
 }
 
@@ -97,7 +103,7 @@ function vueLeads(lignes, precedentes, parType) {
   ACQ_MODE = modePrec;
   appliquerDonneesTrack();
   // classement de provenance (données de /api/tracking + qualité ci-dessous)
-  leadsPredictif();
+  leadsScore();
 }
 
 /* ---------- 1 · Combien de leads et de calls bookés ? ---------- */
@@ -229,60 +235,111 @@ function leadsQualiteDe(champ, nom, prec) {
   return { scoreMoyen: a.scoreMoyen, partAB: a.partAB, scores: a.scores, leadsQ: a.leads, nbAB: a.A + a.B };
 }
 
-/* ---------- 4 · Le score prédit-il les ventes ? ---------- */
+/* ---------- Page Score : sections 2 à 8 ---------- */
 
-function leadsPredictif() {
-  const zone = document.getElementById("leads-predictif");
-  if (!zone) return;
+const LEADS_COULEURS = { A: "#C84FE8", B: "#8E4BD8", C: "#5E4390", D: "#4A3A70", NS: "#3A3550" };
+const leadsEur = (v) => (v === null || v === undefined ? "—" : euros(Math.round(v)));
+
+// Indicateurs suivis dans les courbes « Évolution des KPI » des sections 2 à 5.
+const LEADS_MET = {
+  booking: { libelleCourt: "Taux de booking", format: pourcent, decimal: true },
+  sansCall: { libelleCourt: "Leads sans call booké", format: pourcent, decimal: true },
+  annulation: { libelleCourt: "Taux d'annulation", format: pourcent, decimal: true },
+  show: { libelleCourt: "Taux de show", format: pourcent, decimal: true },
+  presence: { libelleCourt: "Présence global", format: pourcent, decimal: true },
+  closing: { libelleCourt: "Taux de closing", format: pourcent, decimal: true },
+  perfFunnel: { libelleCourt: "Performance funnel", format: pourcent, decimal: true },
+  partSign: { libelleCourt: "Leads qui signent", format: pourcent, decimal: true },
+  cashLead: { libelleCourt: "Cash par lead", format: leadsEur },
+  cashBooke: { libelleCourt: "Cash par call booké", format: leadsEur },
+  cashHonore: { libelleCourt: "Cash par call présent", format: leadsEur },
+  panier: { libelleCourt: "Panier moyen", format: leadsEur },
+};
+
+// Carte « une barre par classe » (modèle du rapport) : titre, sous-titre, A/B/C/D, volumes en petit, A+B contre C+D en pied.
+function leadsCarteBarres(titre, sous, g, cle, format, detail) {
+  const valeurs = g.classes.map((c) => c.a[cle]);
+  const max = Math.max(...valeurs.map((v) => v || 0), 0);
+  const lignes = g.classes
+    .map((c, i) => {
+      const v = valeurs[i];
+      const w = v === null || !max ? 0 : Math.max(3, Math.round((v / max) * 100));
+      return `<div class="lb-ligne"><span class="lb-lib">${c.k}</span><div class="lb-piste"><i class="lb-barre" style="width:${w}%;background:${LEADS_COULEURS[c.k]}"></i></div><span class="lb-val">${v === null ? "—" : format(v)}<small>${detail(c.a)}</small></span></div>`;
+    })
+    .join("");
+  return `<div class="glass lb-carte rv"><div class="lb-titre">${titre}</div><div class="lb-sous">${sous}</div>${lignes}<div class="lb-pied">A + B : <b>${g.ab[cle] === null ? "—" : format(g.ab[cle])}</b> · C + D : <b>${g.cd[cle] === null ? "—" : format(g.cd[cle])}</b></div></div>`;
+}
+
+// Courbe « Évolution des KPI » d'une section : mêmes leads, au jour de capture.
+function leadsCourbeSection(id, rows, defaut, cles) {
+  courbeKpiPage(id, {
+    defaut,
+    groupes: [["Indicateurs", cles]],
+    metriques: Object.fromEntries(cles.map((k) => [k, LEADS_MET[k]])),
+    jours: rows.map((r) => r.jour),
+    calcul: (cle, b) => aggLeads(rows.filter((r) => dansBloc(r.jour, b)))[cle],
+  });
+}
+
+function leadsScore() {
+  const zones = ["score-reserve", "score-venue", "score-achat", "score-argent", "score-produits", "score-utile", "score-traiter"];
+  if (!document.getElementById("score-reserve")) return;
   if (LEADS_ERREUR) {
-    zone.innerHTML = leadsNote(`Données indisponibles : ${LEADS_ERREUR}`);
+    zones.forEach((id) => {
+      const z = document.getElementById(id);
+      if (z) z.innerHTML = leadsNote(`Données indisponibles : ${LEADS_ERREUR}`);
+    });
     return;
   }
   const rows = leadsFiltres();
-  const groupes = [
-    ...LEADS_CLASSES.map(([k, nom]) => [nom, rows.filter((r) => r.classe === k)]),
-    ["A + B", rows.filter((r) => r.classe === "A" || r.classe === "B")],
-    ["C + D", rows.filter((r) => r.classe === "C" || r.classe === "D")],
-    ["Non scoré", rows.filter((r) => !r.classe)],
-    ["Total", rows],
-  ].map(([nom, rs]) => ({ nom, rs, a: aggLeads(rs), total: nom === "Total" }));
+  const g = {
+    classes: LEADS_CLASSES.map(([k]) => ({ k, a: aggLeads(rows.filter((r) => r.classe === k)) })),
+    ab: aggLeads(rows.filter((r) => r.classe === "A" || r.classe === "B")),
+    cd: aggLeads(rows.filter((r) => r.classe === "C" || r.classe === "D")),
+  };
+  const set = (id, html) => {
+    const z = document.getElementById(id);
+    if (z) z.innerHTML = html;
+  };
+  const sur = (n, d, mot = "") => `${nombre(n)} sur ${nombre(d)}${mot}`;
 
-  const table = (entetes, cellules) => `<div class="glass cadre-table rv"><table>
-    <thead><tr><th>Classe</th>${entetes.map((e) => `<th>${e}</th>`).join("")}</tr></thead>
-    <tbody>${groupes.map((g) => `<tr${g.total ? ' class="total"' : ""}><td>${g.nom}</td>${cellules(g.a, g.rs).map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  const eur = (v) => (v === null ? "—" : euros(Math.round(v)));
+  // 2 · Réservent-ils un call ?
+  set(
+    "score-reserve",
+    leadsCarteBarres("Taux de booking", "% des leads qui réservent un call", g, "booking", pourcent, (a) => sur(a.leadsRdv, a.leads)) +
+      leadsCarteBarres("Leads sans call booké", "% des leads qui n'ont réservé aucun call", g, "sansCall", pourcent, (a) => sur(a.leads - a.leadsRdv, a.leads))
+  );
+  leadsCourbeSection("kpi-score-reserve", rows, "booking", ["booking", "sansCall"]);
 
-  zone.innerHTML =
-    `<h3 class="sous-titre-fort rv">Volumes</h3>` +
-    table(["Leads", "Calls bookés", "Calls prévus passés", "Calls honorés", "Ventes", "Cash encaissé"], (a) => [
-      nombre(a.leads),
-      nombre(a.pris),
-      nombre(a.passes),
-      nombre(a.honores),
-      `${nombre(a.ventes)} <small>(${nombre(a.signatures)} sig.)</small>`,
-      euros(Math.round(a.cash)),
-    ]) +
-    `<h3 class="sous-titre-fort rv">Taux de conversion</h3>` +
-    table(["Booking", "Annulation", "Show", "Présence global", "Closing", "Perf. funnel"], (a) => [
-      pourcent(a.booking),
-      pourcent(a.annulation),
-      pourcent(a.show),
-      pourcent(a.presence),
-      pourcent(a.closing),
-      pourcent(a.perfFunnel),
-    ]) +
-    `<h3 class="sous-titre-fort rv">Argent</h3>` +
-    table(["CA contracté", "Cash encaissé", "Panier moyen", "Panier encaissé", "Cash / lead", "Cash / call booké", "Cash / honoré"], (a) => [
-      euros(Math.round(a.ca)),
-      euros(Math.round(a.cash)),
-      eur(leadsRat(a.ca, a.signatures)),
-      eur(leadsRat(a.cash, a.ventes)),
-      eur(leadsRat(a.cash, a.leads)),
-      eur(leadsRat(a.cash, a.pris)),
-      eur(leadsRat(a.cash, a.honores)),
-    ]);
+  // 3 · Viennent-ils au call ?
+  set(
+    "score-venue",
+    leadsCarteBarres("Taux d'annulation", "annulés sur RDV prévus passés", g, "annulation", pourcent, (a) => sur(a.annules, a.passes)) +
+      leadsCarteBarres("Taux de show", "honorés sur conclus (honorés + no-show)", g, "show", pourcent, (a) => sur(a.honores, a.conclus)) +
+      leadsCarteBarres("Présence global", "honorés sur RDV prévus passés", g, "presence", pourcent, (a) => sur(a.honores, a.passes))
+  );
+  leadsCourbeSection("kpi-score-venue", rows, "show", ["annulation", "show", "presence"]);
 
-  // Produits achetés, répartis par classe de score.
+  // 4 · Achètent-ils ?
+  set(
+    "score-achat",
+    leadsCarteBarres("Taux de closing", "ventes sur calls honorés", g, "closing", pourcent, (a) => `${sur(a.ventes, a.honores)} · ${nombre(a.signatures)} sig.`) +
+      leadsCarteBarres("Performance funnel", "ventes sur RDV prévus passés", g, "perfFunnel", pourcent, (a) => sur(a.ventes, a.passes)) +
+      leadsCarteBarres("Leads qui signent", "signatures sur leads", g, "partSign", pourcent, (a) => sur(a.signatures, a.leads))
+  );
+  leadsCourbeSection("kpi-score-achat", rows, "closing", ["closing", "perfFunnel", "partSign"]);
+
+  // 5 · Combien rapportent-ils ?
+  set(
+    "score-argent",
+    leadsCarteBarres("Cash par lead", "cash encaissé ÷ leads", g, "cashLead", leadsEur, (a) => `${leadsEur(a.cash)} · ${nombre(a.leads)} leads`) +
+      leadsCarteBarres("Cash par call booké", "cash encaissé ÷ calls bookés", g, "cashBooke", leadsEur, (a) => `${leadsEur(a.cash)} · ${nombre(a.pris)} calls`) +
+      leadsCarteBarres("Cash par call présent", "cash encaissé ÷ calls honorés", g, "cashHonore", leadsEur, (a) => `${leadsEur(a.cash)} · ${nombre(a.honores)} honorés`) +
+      leadsCarteBarres("Panier moyen", "CA contracté ÷ signatures", g, "panier", leadsEur, (a) => `${leadsEur(a.ca)} · ${nombre(a.signatures)} sig.`)
+  );
+  leadsCourbeSection("kpi-score-argent", rows, "cashLead", ["cashLead", "cashBooke", "cashHonore", "panier"]);
+
+  // 6 · Qu'achètent-ils ? (barres empilées par classe)
   const prod = new Map();
   rows.forEach((r) =>
     (r.achats || []).forEach((x) => {
@@ -295,13 +352,60 @@ function leadsPredictif() {
       o[r.classe || "NS"] += 1;
     })
   );
-  const lignesProd = [...prod.entries()].sort((x, y) => y[1].n - x[1].n);
-  const tot = lignesProd.reduce((t, [, o]) => ({ n: t.n + o.n, montant: t.montant + o.montant, cash: t.cash + o.cash, A: t.A + o.A, B: t.B + o.B, C: t.C + o.C, D: t.D + o.D, NS: t.NS + o.NS }), { n: 0, montant: 0, cash: 0, A: 0, B: 0, C: 0, D: 0, NS: 0 });
-  const lp = (nom, o, total) => `<tr${total ? ' class="total"' : ""}><td>${nom}</td><td>${nombre(o.n)}</td><td>${euros(Math.round(o.montant / (o.n || 1)))}</td><td>${nombre(o.A)}</td><td>${nombre(o.B)}</td><td>${nombre(o.C)}</td><td>${nombre(o.D)}</td><td>${nombre(o.NS)}</td><td>${euros(Math.round(o.montant))}</td><td>${euros(Math.round(o.cash))}</td></tr>`;
-  zone.innerHTML +=
-    `<h3 class="sous-titre-fort rv">Produits achetés</h3>` +
-    (lignesProd.length
-      ? `<div class="glass cadre-table rv"><table><thead><tr><th>Produit</th><th>Achats</th><th>Prix moyen</th><th>A</th><th>B</th><th>C</th><th>D</th><th>Non scoré</th><th>CA contracté</th><th>Cash encaissé</th></tr></thead>
-         <tbody>${lignesProd.map(([n, o]) => lp(n, o, false)).join("")}${lp("Total", tot, true)}</tbody></table></div>`
-      : `<div class="glass message rv">Aucun achat parmi les leads de la période.</div>`);
+  const lp = [...prod.entries()].sort((x, y) => y[1].n - x[1].n);
+  const maxN = Math.max(...lp.map(([, o]) => o.n), 1);
+  set(
+    "score-produits",
+    lp.length
+      ? `<div class="glass lb-carte lb-large rv"><div class="lb-legende">${["A", "B", "C", "D", "NS"].map((k) => `<span><i style="background:${LEADS_COULEURS[k]}"></i>${k === "NS" ? "Non scoré" : k}</span>`).join("")}</div>${lp
+          .map(
+            ([nom, o]) => `<div class="lb-ligne lb-ligne-produit"><span class="lb-lib lb-lib-large">${nom}</span><div class="lb-piste lb-pile" style="width:${Math.max(8, Math.round((o.n / maxN) * 100))}%">${["A", "B", "C", "D", "NS"].filter((k) => o[k] > 0).map((k) => `<i style="flex:${o[k]};background:${LEADS_COULEURS[k]}" title="${k} : ${o[k]}">${o[k]}</i>`).join("")}</div><span class="lb-val">${nombre(o.n)} achat${o.n > 1 ? "s" : ""}<small>prix moyen ${leadsEur(o.montant / o.n)} · cash ${leadsEur(o.cash)}</small></span></div>`
+          )
+          .join("")}</div>`
+      : `<div class="glass message rv">Aucun achat parmi les leads de la période.</div>`
+  );
+
+  // 7 · Le score est-il utile ? A + B contre C + D
+  const vs = (titre, sous, cle, format) => {
+    const x = g.ab[cle];
+    const y = g.cd[cle];
+    const rapport = x !== null && y !== null && y > 0 ? x / y : null;
+    const max = Math.max(x || 0, y || 0);
+    const ligne = (lib, v, couleur) => `<div class="lb-ligne"><span class="lb-lib lb-lib-large">${lib}</span><div class="lb-piste"><i class="lb-barre" style="width:${v === null || !max ? 0 : Math.max(3, Math.round((v / max) * 100))}%;background:${couleur}"></i></div><span class="lb-val">${v === null ? "—" : format(v)}</span></div>`;
+    return `<div class="glass lb-carte rv"><div class="lb-titre">${titre}</div><div class="lb-sous">${sous}</div>${ligne("A + B", x, LEADS_COULEURS.A)}${ligne("C + D", y, LEADS_COULEURS.C)}<div class="lb-pied">${rapport === null ? "écart non calculable" : `A + B = <b>×${(Math.round(rapport * 10) / 10).toString().replace(".", ",")}</b> les C + D`}</div></div>`;
+  };
+  const petit = g.ab.leads < 30 || g.cd.leads < 30 || g.ab.ventes + g.cd.ventes < 5;
+  let verdict;
+  if (g.ab.cashLead === null || g.cd.cashLead === null) verdict = "Pas assez de leads scorés sur la période pour comparer.";
+  else if (g.cd.cashLead === 0 && g.ab.cashLead > 0) verdict = "Les leads A + B ont déjà rapporté du cash, les C + D rien pour l'instant : le score semble bien séparer les leads.";
+  else if (g.cd.cashLead === 0) verdict = "Aucun cash encaissé encore, ni sur les A + B ni sur les C + D : impossible de conclure.";
+  else {
+    const r = g.ab.cashLead / g.cd.cashLead;
+    verdict =
+      r >= 1.3
+        ? `Oui, le score sépare bien : un lead A + B rapporte ${(Math.round(r * 10) / 10).toString().replace(".", ",")} fois plus de cash qu'un lead C + D.`
+        : r <= 0.77
+          ? `Non, pas pour l'instant : un lead C + D rapporte plus de cash qu'un lead A + B (A + B = ×${(Math.round(r * 10) / 10).toString().replace(".", ",")}).`
+          : "Écart faible entre A + B et C + D : le score ne sépare pas nettement les leads sur cette période.";
+  }
+  set(
+    "score-utile",
+    `<div class="lb-grille">${vs("Taux de booking", "leads qui réservent", "booking", pourcent)}${vs("Taux de closing", "ventes sur calls honorés", "closing", pourcent)}${vs("Cash par lead", "cash encaissé ÷ leads", "cashLead", leadsEur)}</div>` +
+      `<div class="convention rv"><strong>${verdict}</strong>${petit ? " Échantillon encore petit (moins de 30 leads par groupe ou moins de 5 ventes) : à confirmer avec plus de recul." : ""}</div>`
+  );
+
+  // 8 · Que reste-t-il à traiter ? Volumes seulement, toutes périodes confondues (filtres canal / produit / source appliqués).
+  const stock = LEADS_ROWS.filter((r) => (CANAL === "tout" || r.canal === CANAL) && (PRODUIT === "tout" || r.produit === PRODUIT) && (SOURCE === "tout" || r.source === SOURCE) && (r.classe === "A" || r.classe === "B") && !(r.pris > 0));
+  const age = (r) => (r.jour ? Math.max(0, Math.round((Date.parse(AUJOURDHUI) - Date.parse(r.jour)) / 86400000)) : 9999);
+  const nA = stock.filter((r) => r.classe === "A").length;
+  const nB = stock.length - nA;
+  const n7 = stock.filter((r) => age(r) <= 7).length;
+  const n30 = stock.filter((r) => age(r) > 7 && age(r) <= 30).length;
+  const nPlus = stock.length - n7 - n30;
+  set(
+    "score-traiter",
+    carte("Leads A sans call booké", nombre(nA), "leads chauds (85-100) qui n'ont encore réservé aucun call") +
+      carte("Leads B sans call booké", nombre(nB), "leads qualifiés (65-84) qui n'ont encore réservé aucun call") +
+      carte("Total à traiter en priorité", nombre(stock.length), `${nombre(n7)} arrivés il y a 7 jours ou moins<br>${nombre(n30)} de 8 à 30 jours<br>${nombre(nPlus)} de plus de 30 jours`)
+  );
 }
