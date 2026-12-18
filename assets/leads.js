@@ -378,7 +378,7 @@ function leadsScore() {
     const y = g.cd[cle];
     const rapport = x !== null && y !== null && y > 0 ? x / y : null;
     const max = Math.max(x || 0, y || 0);
-    const ligne = (lib, v, couleur) => `<div class="lb-ligne"><span class="lb-lib lb-lib-large">${lib}</span><div class="lb-piste"><i class="lb-barre" style="width:${v === null || !max ? 0 : Math.max(3, Math.round((v / max) * 100))}%;background:${couleur}"></i></div><span class="lb-val">${v === null ? "—" : format(v)}</span></div>`;
+    const ligne = (lib, v, couleur) => `<div class="lb-ligne lb-ligne-large"><span class="lb-lib lb-lib-large">${lib}</span><div class="lb-piste"><i class="lb-barre" style="width:${v === null || !max ? 0 : Math.max(3, Math.round((v / max) * 100))}%;background:${couleur}"></i></div><span class="lb-val">${v === null ? "—" : format(v)}</span></div>`;
     return `<div class="glass lb-carte rv"><div class="lb-titre">${titre}</div><div class="lb-sous">${sous}</div>${ligne("A + B", x, LEADS_COULEURS.A)}${ligne("C + D", y, LEADS_COULEURS.C)}<div class="lb-pied">${rapport === null ? "écart non calculable" : `A + B = <b>×${(Math.round(rapport * 10) / 10).toString().replace(".", ",")}</b> les C + D`}</div></div>`;
   };
   const petit = g.ab.leads < 30 || g.cd.leads < 30 || g.ab.ventes + g.cd.ventes < 5;
@@ -398,7 +398,7 @@ function leadsScore() {
   set(
     "score-utile",
     `<div class="lb-grille">${vs("Taux de booking", "leads qui réservent", "booking", pourcent)}${vs("Taux de closing", "ventes sur calls honorés", "closing", pourcent)}${vs("Cash par lead", "cash encaissé ÷ leads", "cashLead", leadsEur)}</div>` +
-      `<div class="convention rv"><strong>${verdict}</strong>${petit ? " Échantillon encore petit (moins de 30 leads par groupe ou moins de 5 ventes) : à confirmer avec plus de recul." : ""}</div>`
+      `<div class="convention lb-verdict rv"><strong>${verdict}</strong>${petit ? " Échantillon encore petit (moins de 30 leads par groupe ou moins de 5 ventes) : à confirmer avec plus de recul." : ""}</div>`
   );
 
   // 8 · Que reste-t-il à traiter ? Volumes seulement, toutes périodes confondues (filtres canal / produit / source appliqués).

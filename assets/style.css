@@ -2134,6 +2134,8 @@ tr.total td {
 .lb-ligne { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 12px; }
 .lb-lib { font-size: 13px; font-weight: 700; color: var(--blanc); }
 .lb-lib-large { white-space: nowrap; }
+.lb-ligne-large { grid-template-columns: 48px 1fr auto; }
+.lb-verdict { margin-top: 20px; width: 100%; box-sizing: border-box; }
 .lb-piste { height: 14px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
 .lb-barre { display: block; height: 100%; border-radius: 999px; }
 .lb-val { font-size: 14px; font-weight: 800; color: var(--blanc); text-align: right; min-width: 64px; display: flex; flex-direction: column; line-height: 1.15; }
