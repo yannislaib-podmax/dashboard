@@ -80,6 +80,7 @@ function aggLeads(rows) {
   o.cashBooke = leadsRat(o.cash, o.pris);
   o.cashHonore = leadsRat(o.cash, o.honores);
   o.panier = leadsRat(o.ca, o.signatures);
+  o.cashVente = leadsRat(o.cash, o.ventes);
   return o;
 }
 
@@ -257,6 +258,7 @@ const LEADS_MET = {
   cashLead: { libelleCourt: "Cash par lead", format: leadsEur },
   cashBooke: { libelleCourt: "Cash par call booké", format: leadsEur },
   cashHonore: { libelleCourt: "Cash par call présent", format: leadsEur },
+  cashVente: { libelleCourt: "Cash par vente", format: leadsEur },
   panier: { libelleCourt: "Panier moyen", format: leadsEur },
 };
 
@@ -339,9 +341,10 @@ function leadsScore() {
     leadsCarteBarres("Cash par lead", "cash encaissé ÷ leads", g, "cashLead", leadsEur, (a) => `${leadsEur(a.cash)} · ${nombre(a.leads)} leads`) +
       leadsCarteBarres("Cash par call booké", "cash encaissé ÷ calls bookés", g, "cashBooke", leadsEur, (a) => `${leadsEur(a.cash)} · ${nombre(a.pris)} calls`) +
       leadsCarteBarres("Cash par call présent", "cash encaissé ÷ calls honorés", g, "cashHonore", leadsEur, (a) => `${leadsEur(a.cash)} · ${nombre(a.honores)} honorés`) +
+      leadsCarteBarres("Cash par vente", "cash encaissé ÷ ventes", g, "cashVente", leadsEur, (a) => `${leadsEur(a.cash)} · ${nombre(a.ventes)} vente${a.ventes > 1 ? "s" : ""}`) +
       leadsCarteBarres("Panier moyen", "CA contracté ÷ signatures", g, "panier", leadsEur, (a) => `${leadsEur(a.ca)} · ${nombre(a.signatures)} sig.`)
   );
-  leadsCourbeSection("kpi-score-argent", rows, "cashLead", ["cashLead", "cashBooke", "cashHonore", "panier"]);
+  leadsCourbeSection("kpi-score-argent", rows, "cashLead", ["cashLead", "cashBooke", "cashHonore", "cashVente", "panier"]);
 
   // 6 · Qu'achètent-ils ? (barres empilées par classe)
   const prod = new Map();
@@ -363,7 +366,7 @@ function leadsScore() {
     lp.length
       ? `<div class="glass lb-carte lb-large rv"><div class="lb-legende">${["A", "B", "C", "D", "NS"].map((k) => `<span><i style="background:${LEADS_COULEURS[k]}"></i>${k === "NS" ? "Non scoré" : k}</span>`).join("")}</div>${lp
           .map(
-            ([nom, o]) => `<div class="lb-ligne lb-ligne-produit"><span class="lb-lib lb-lib-large">${nom}</span><div class="lb-piste lb-pile" style="width:${Math.max(8, Math.round((o.n / maxN) * 100))}%">${["A", "B", "C", "D", "NS"].filter((k) => o[k] > 0).map((k) => `<i style="flex:${o[k]};background:${LEADS_COULEURS[k]}" title="${k} : ${o[k]}">${o[k]}</i>`).join("")}</div><span class="lb-val">${nombre(o.n)} achat${o.n > 1 ? "s" : ""}<small>prix moyen ${leadsEur(o.montant / o.n)} · cash ${leadsEur(o.cash)}</small></span></div>`
+            ([nom, o]) => `<div class="lb-prod"><div class="lb-prod-tete"><b>${nom}</b><span>${nombre(o.n)} achat${o.n > 1 ? "s" : ""} · prix moyen ${leadsEur(o.montant / o.n)} · cash ${leadsEur(o.cash)}</span></div><div class="lb-piste lb-pile" style="width:${Math.max(12, Math.round((o.n / maxN) * 100))}%">${["A", "B", "C", "D", "NS"].filter((k) => o[k] > 0).map((k) => `<i style="flex:${o[k]};background:${LEADS_COULEURS[k]}" title="${k === "NS" ? "Non scoré" : "Classe " + k} : ${o[k]}">${k === "NS" ? "NS" : k} · ${o[k]}</i>`).join("")}</div></div>`
           )
           .join("")}</div>`
       : `<div class="glass message rv">Aucun achat parmi les leads de la période.</div>`

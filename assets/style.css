@@ -2141,9 +2141,13 @@ tr.total td {
 .lb-pied { margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; color: var(--txt2); }
 .lb-pied b { color: var(--blanc); }
 .lb-large { padding: 22px 24px; }
-.lb-ligne-produit { grid-template-columns: 150px 1fr auto; }
 .lb-pile { display: flex; gap: 2px; background: transparent; height: 22px; }
 .lb-pile i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; min-width: 16px; border-radius: 6px; }
 .lb-legende { display: flex; gap: 16px; font-size: 12px; color: var(--txt2); }
 .lb-legende i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
-@media (max-width: 700px) { .lb-ligne-produit { grid-template-columns: 90px 1fr auto; } }
+.lb-prod { display: flex; flex-direction: column; gap: 6px; }
+.lb-prod-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.lb-prod-tete b { color: var(--blanc); font-size: 14px; }
+.lb-prod-tete span { color: var(--txt3); font-size: 12px; }
+.lb-pile { height: 26px; }
+.lb-pile i { min-width: 44px; white-space: nowrap; }
