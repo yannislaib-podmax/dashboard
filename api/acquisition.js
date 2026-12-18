@@ -1,6 +1,6 @@
 // Fonction serveur — données d'acquisition PodMax.
 //
-// La dépense pub (dépense/impressions/clics) vient de la table META_DEPENSE
+// La dépense pub (dépense/impressions/clics) vient de la table ADS_SPEND
 // d'Airtable (une ligne par jour). Tout le reste (leads, RDV, honorés, ventes,
 // contracté, clients) est compté ici depuis LEADS, CALL BOOKED et CONTRATS,
 // rangé par clé "jour | canal | produit", en ne gardant que le rang R1 pour
@@ -13,11 +13,12 @@
 // colonne dans Airtable ne cassera donc pas le dashboard.
 
 const BASE_ID = "appL3hZhYJwCADFHm";
-// Dépense pub : table META_DEPENSE (une ligne par jour, saisie manuelle pour
-// l'instant, scénario Make / API Meta Ads plus tard). La table ACQUISITION a
-// été supprimée (décision 2026-11-06) : elle ne servait plus qu'à porter la dépense.
+// Dépense pub : table ADS_SPEND (ex ADS_SPEND), une ligne par jour et par campagne,
+// toutes régies et tous comptes pub confondus (champs Régie pub, Compte pub, Devise).
+// Alimentée par des scénarios Make quotidiens. La table ACQUISITION a été supprimée
+// (décision 2026-11-06) : elle ne servait plus qu'à porter la dépense.
 const TABLE_DEPENSE = "tblPuc3NBRorQRM8y";
-// Valeurs par défaut quand Canal / Produit sont vides dans META_DEPENSE (historique = Facebook sur Podmax Ads).
+// Valeurs par défaut quand Canal / Produit sont vides dans ADS_SPEND (historique = Facebook sur Podmax Ads).
 const CANAL_DEPENSE = "Fb ads";
 const PRODUIT_DEPENSE = "🎯 Podmax Ads";
 const TABLE_CALL_BOOKED = "tblaY2J8SD0grDEOK";
@@ -26,7 +27,7 @@ const TABLE_CALL_BOOKED = "tblaY2J8SD0grDEOK";
 // Seule la dépense est lue dans Airtable ; les compteurs viennent du recalcul R1 plus bas.
 const CHAMPS_DEPENSE = {
   fldq11wif0SsvyB8k: "jour",
-  fld9AfJUY7hQ4xSXL: "depense",
+  fldmLfDo3Kdx7vt9X: "depense", // Dépense (EUR) : déjà convertie si le compte pub est en USD (Depense × Taux vers EUR)
   fldCd7zt4RGUcXUmn: "impressions",
   fldZJreFybYhS3Jfh: "clics",
   fldtaf5JGEc5sOrSG: "produit", // Produit (liste de choix, vide = Podmax Ads)
@@ -53,7 +54,7 @@ const CHAMPS_CALL_BOOKED = {
 
 // DECISION 2026-10-13 : on ne se sert plus du lien CALL BOOKED / LEADS -> ACQUISITION
 // (source de la moitie des bugs). ACQUISITION ne fournit plus que la DEPENSE
-// (depense/impressions/clics, saisie manuelle puis table META_DEPENSE). Tout le
+// (depense/impressions/clics, saisie manuelle puis table ADS_SPEND). Tout le
 // reste (leads, RDV, ventes, clients) est compte directement dans LEADS,
 // CALL BOOKED et CONTRATS, range par jour (Paris) | canal | produit.
 const CHAMPS_LEADS = {
@@ -518,7 +519,7 @@ export default async function handler(req, res) {
     for (const a of lignesDepense) {
       const jour = a.jour ? String(a.jour).slice(0, 10) : null;
       if (!jour) continue;
-      // Produit / Canal saisis dans META_DEPENSE ; repli sur les valeurs
+      // Produit / Canal saisis dans ADS_SPEND ; repli sur les valeurs
       // historiques quand la colonne est vide.
       const l = ligneDe(jour, a.canal || CANAL_DEPENSE, a.produit || PRODUIT_DEPENSE);
       l.depense += a.depense ?? 0;

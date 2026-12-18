@@ -1743,7 +1743,7 @@ function alerteSaisieDepense(lignes) {
   const liste = manquants.length > 8 ? `${manquants.slice(0, 8).map(fmt).join(", ")}…` : manquants.map(fmt).join(", ");
   zone.hidden = false;
   zone.classList.add("on");
-  zone.innerHTML = `<strong>Dépense non saisie sur ${manquants.length} jour${manquants.length > 1 ? "s" : ""} (${liste}).</strong> Ces jours ont des leads mais aucune dépense : le ROAS et les coûts de la période sont sous-estimés tant que META_DEPENSE n'est pas rempli.`;
+  zone.innerHTML = `<strong>Dépense non saisie sur ${manquants.length} jour${manquants.length > 1 ? "s" : ""} (${liste}).</strong> Ces jours ont des leads mais aucune dépense : le ROAS et les coûts de la période sont sous-estimés tant que ADS_SPEND n'est pas rempli.`;
 }
 
 function vueEnsemble(lignes, precedentes, lignesTotal) {

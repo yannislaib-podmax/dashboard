@@ -8,7 +8,7 @@
 // api/acquisition.js (celui qui alimente la page Acquisition du dashboard) et on lit ses
 // lignes jour | canal | produit, avec la vue par défaut du dashboard :
 //   Closing, rang R1, RDV rangés au jour de prise, calls tenus au jour du RDV,
-//   ventes / contracté au jour de signature, dépense = META_DEPENSE.
+//   ventes / contracté au jour de signature, dépense = ADS_SPEND.
 // Lus en plus : PAIEMENTS (cash collecté), CONTRATS (ventes, CA contracté, encaissé : règle des signatures
 // de la semaine, comme la page Sales Team) et api/tracking.js (UTM campagne / créa, classement des sources).
 //
@@ -601,7 +601,7 @@ export function construireBilan({ lignes, paiements, contrats = [], track = { le
       ventesPub: ventesPub.length,
       signedPub: arrondi2(ventesPub.reduce((t, v) => t + (v.montant || 0), 0)),
       coutParVentePub: ventesPub.length ? arrondi2(depensePub / ventesPub.length) : null,
-      note: "La dépense Meta n'est pas ventilée par campagne ni par créa dans META_DEPENSE : le coût par vente est donné pour l'ensemble de la pub payante (dépense Meta de la semaine ÷ ventes sur source Ads).",
+      note: "La dépense Meta n'est pas ventilée par campagne ni par créa dans ADS_SPEND : le coût par vente est donné pour l'ensemble de la pub payante (dépense Meta de la semaine ÷ ventes sur source Ads).",
     },
     campagnes: topUtm("utmCampaign"),
     creas: topUtm("utmContent"),
@@ -627,7 +627,7 @@ export function construireBilan({ lignes, paiements, contrats = [], track = { le
   const VERT = "#6FD3A3";
   const showMoy = moyenne(quatre.map((x) => x.show));
   if (T.spend === 0) {
-    alerts.push({ c: ROUGE, i: "🚨", t: "Dépense pub non saisie", x: "Aucune dépense dans META_DEPENSE sur la semaine : tous les coûts (par lead, par call, CAC) sont à lire avec prudence." });
+    alerts.push({ c: ROUGE, i: "🚨", t: "Dépense pub non saisie", x: "Aucune dépense dans ADS_SPEND sur la semaine : tous les coûts (par lead, par call, CAC) sont à lire avec prudence." });
   }
   if (T.show != null && T.show < SEUIL_SHOW) {
     const ecartShow = showMoy != null ? Math.round(T.show - showMoy) : null;
