@@ -104,6 +104,10 @@ function vueLeads(lignes, precedentes, parType) {
   appliquerDonneesTrack();
   // classement de provenance (données de /api/tracking + qualité ci-dessous)
   leadsScore();
+  // Les blocs ci-dessus viennent d'être reconstruits (innerHTML) : leurs éléments « .rv » sont neufs, jamais observés par
+  // l'animation d'apparition (qui ne tourne qu'au changement de page). On la relance, sans rien masquer de ce qui est déjà visible.
+  const vue = document.querySelector(".vue.active");
+  if (vue && (vue.id === "vue-leads" || vue.id === "vue-score") && typeof apparitions === "function") requestAnimationFrame(() => apparitions(vue));
 }
 
 /* ---------- 1 · Combien de leads et de calls bookés ? ---------- */
