@@ -1557,7 +1557,12 @@ function courbeKpiPage(id, cfg) {
   st.cfg = cfg;
   if (!st.compare) st.compare = [];
   if (!cfg.metriques[st.metrique]) st.metrique = cfg.defaut;
-  st.compare = st.compare.filter((k) => k !== st.metrique && cfg.metriques[k]);
+  // cfg.comparables { cle: [cles] } : liste restreinte des KPI pertinents a comparer avec chaque KPI (sinon tous ceux de la section).
+  const comparablesDe = (m) => {
+    const tous = cfg.groupes.flatMap(([, k]) => k).filter((k) => k !== m);
+    return cfg.comparables && cfg.comparables[m] ? tous.filter((k) => cfg.comparables[m].includes(k)) : tous;
+  };
+  st.compare = st.compare.filter((k) => k !== st.metrique && cfg.metriques[k] && comparablesDe(st.metrique).includes(k));
   menusCategoriesKpi(`${id}-courbe-metrique`, cfg.groupes, cfg.metriques, st.metrique, (v) => {
     st.metrique = v;
     courbeKpiPage(id, st.cfg);
@@ -1572,7 +1577,7 @@ function courbeKpiPage(id, cfg) {
       zoneCompare.className = "kpi-comparer";
       document.getElementById(`${id}-courbe-metrique`).after(zoneCompare);
     }
-    const autres = cfg.groupes.flatMap(([, k]) => k).filter((k) => k !== st.metrique);
+    const autres = comparablesDe(st.metrique);
     zoneCompare.innerHTML =
       autres.length === 0
         ? ""
@@ -5519,14 +5524,28 @@ function vueSalesClosing() {
     reel: { libelleCourt: "Remplissage réel", format: pourcent, decimal: true },
   };
   const remplFiltre = remplPeriode.filter((c) => duCloser(c.closer));
-  const graphe = (id, defaut, groupes, jours, calcul) =>
-    courbeKpiPage(id, { defaut, groupes, metriques: Object.fromEntries(groupes.flatMap(([, k]) => k).map((k) => [k, MET[k]])), jours, calcul, comparer: true });
+  const graphe = (id, defaut, groupes, jours, calcul, comparables) =>
+    courbeKpiPage(id, { defaut, groupes, metriques: Object.fromEntries(groupes.flatMap(([, k]) => k).map((k) => [k, MET[k]])), jours, calcul, comparer: true, comparables });
   const calculCalls = (cle, bl) => statsClosingPlus(calls.filter((c) => dansBloc(c.jour, bl)))[cle];
   const joursCalls = calls.map((c) => c.jour);
-  graphe("kpi-closing-resultat", "encaisse", [["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]], ["Collecte, panier, cycle", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-resultat", "encaisse", [["Ventes et CA", ["ventes", "signatures", "encaisse", "ca"]], ["Collecte, panier, cycle", ["collecte", "panier", "cycle"]]], joursCalls, calculCalls, {
+    ventes: ["panier"],
+    signatures: ["collecte"],
+    encaisse: ["collecte", "cycle"],
+    ca: ["panier"],
+    collecte: ["cycle", "panier"],
+    panier: ["collecte", "ventes"],
+    cycle: ["collecte", "encaisse"],
+  });
   graphe("kpi-closing-cash", "cashParPresent", [["Cash par unité", ["cashParBooke", "cashParPresent", "cashParVente"]]], joursCalls, calculCalls);
   graphe("kpi-closing-volume", "rdv", [["Volumes", ["rdv", "conclus", "honores"]]], joursCalls, calculCalls);
-  graphe("kpi-closing-perte", "closing", [["Taux", ["annulation", "show", "closing", "presenceGlobale", "perfFunnel"]]], joursCalls, calculCalls);
+  graphe("kpi-closing-perte", "closing", [["Taux", ["annulation", "show", "closing", "presenceGlobale", "perfFunnel"]]], joursCalls, calculCalls, {
+    annulation: ["show"],
+    show: ["annulation", "closing"],
+    closing: ["show"],
+    presenceGlobale: ["closing"],
+    perfFunnel: [],
+  });
   graphe("kpi-closing-remplissage", "agenda", [["Remplissage", ["agenda", "reel"]]], remplFiltre.map((c) => c.jour), (cle, bl) => remplissageClosing(remplFiltre.filter((c) => dansBloc(c.jour, bl)))[cle]);
 
   // ---------- 6 · Détail par closer ----------
@@ -6156,6 +6175,25 @@ function vueOutbound() {
   courbeKpiPage("kpi-setting", {
     defaut: "assignes",
     comparer: true,
+    comparables: {
+      assignes: ["tContact"],
+      contactes: ["tIssue"],
+      issues: ["tTransfo"],
+      tContact: ["assignes", "pct1h", "delaiMedian"],
+      tIssue: ["contactes", "contactesJour"],
+      tTransfo: ["issues", "issuesJour", "delaiMedian"],
+      joursTravailles: ["tContact", "tIssue"],
+      contactesJour: ["tContact", "tIssue"],
+      issuesJour: ["tTransfo", "leadsParCall"],
+      callsJour: ["tLeadCall", "leadsParVente"],
+      leadsParCall: ["issuesJour", "delaiMedian"],
+      leadsParVente: ["pct1h", "tTransfo"],
+      meilleurJour: ["tContact"],
+      tLeadCall: ["callsJour", "pct1h", "delaiMedian"],
+      delaiMedian: ["tContact", "tLeadCall", "tTransfo"],
+      pct1h: ["tContact", "tLeadCall"],
+      pct24h: ["tContact"],
+    },
     groupes: [
       ["Travail du setter", ["assignes", "contactes", "issues"]],
       ["Taux du Setting", ["tContact", "tIssue", "tTransfo"]],
@@ -6228,6 +6266,17 @@ function vueOutbound() {
   courbeKpiPage("kpi-setting-traitement", {
     defaut: "tTraitement",
     comparer: true,
+    comparables: {
+      tTraitement: ["aTraiter"],
+      aTraiter: ["tTraitement"],
+      traites: [],
+      tOpt: ["optA"],
+      optA: ["tOpt"],
+      optT: [],
+      tNs: ["nsA"],
+      nsA: ["tNs"],
+      nsT: [],
+    },
     groupes: [
       ["Global", ["tTraitement", "aTraiter", "traites"]],
       ["Opt-ins", ["tOpt", "optA", "optT"]],
@@ -6259,6 +6308,21 @@ function vueOutbound() {
   courbeKpiPage("kpi-setting-cycle", {
     defaut: "closing",
     comparer: true,
+    comparables: {
+      closing: ["tShow", "tVente"],
+      conclus: [],
+      honores: ["encaisse"],
+      ventes: [],
+      encaisse: ["honores", "pCa"],
+      ca: ["honores"],
+      tAnnul: ["tShow"],
+      tShow: ["tAnnul", "tVente"],
+      tVente: ["tShow", "encaisse"],
+      pBookes: ["pPresents"],
+      pPresents: ["pBookes", "pCa"],
+      pCa: ["pPresents", "encaisse"],
+      pCaC: [],
+    },
     compagnons: { encaisse: "ca", pCa: "pCaC" },
     groupes: [
       ["Calls via setter", ["closing", "conclus", "honores", "ventes", "encaisse", "ca"]],
@@ -6633,11 +6697,32 @@ function vuePrequalif() {
       default: return null;
     }
   };
+  const comparablesPreq = {
+    bookes: ["tTrait", "jamais"],
+    mesurables: [],
+    preq: [],
+    tTrait: ["bookes"],
+    jamais: ["bookes"],
+    delaiMedian: [],
+    pct10: [],
+    apres1h: [],
+    impAnnul: [],
+    impShow: ["impClosing"],
+    impClosing: ["impShow"],
+    impPresence: [],
+    impPerf: [],
+    presents: ["encaisse"],
+    ventes: [],
+    tVente: ["presents"],
+    ca: [],
+    encaisse: ["presents"],
+  };
   const graphePreq = (k, defaut, groupes) =>
     courbeKpiPage(`kpi-prequalif-${k}`, {
       defaut,
       groupes,
       comparer: true,
+      comparables: comparablesPreq,
       metriques: Object.fromEntries(groupes.flatMap(([, ks]) => ks).map((c) => [c, metriquesCourbe[c]])),
       jours: periode.map((c) => c.jourPris),
       calcul: calculCourbe,
