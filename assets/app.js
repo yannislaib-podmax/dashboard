@@ -3399,8 +3399,16 @@ function brancherPeriode() {
       iDebut.value = "";
       iFin.value = "";
     } else if (choix === "perso") {
-      DEBUT = DEBUT || premier;
-      FIN = FIN || dernier;
+      // Depuis « Toute la période » (DEBUT/FIN vides), on part des 7 derniers jours jusqu'à AUJOURD'HUI (et non de la
+      // 1re donnée) : les sélecteurs de date s'ouvrent ainsi sur le mois en cours, sans remonter des mois en arrière.
+      const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const finAuj = new Date();
+      const debAuj = new Date();
+      debAuj.setDate(debAuj.getDate() - 6);
+      DEBUT = DEBUT || isoLocal(debAuj);
+      FIN = FIN || isoLocal(finAuj);
+      if (FIN > iFin.max) iFin.max = iDebut.max = FIN;
+      if (premier && DEBUT < iDebut.min) iDebut.min = iFin.min = DEBUT;
       iDebut.value = DEBUT;
       iFin.value = FIN;
     } else if (choix === "aujourdhui" || choix === "hier") {
