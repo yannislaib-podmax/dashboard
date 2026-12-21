@@ -4544,7 +4544,7 @@ function salesToggleHtml(noms, actif, attribut) {
 // ("Tous") mais n'ont plus de bouton. Ajouter un prenom ici pour afficher un nouvel arrivant (ex. "simon" pour le setter prequalif).
 const TOGGLES_ACTIFS = {
   "sales-closing-filtre": ["peline", "fabrice", "hugo"],
-  "outbound-filtre": ["yacine"],
+  "outbound-filtre": ["yacine", "simon"],
 };
 function brancherSalesToggle(id, noms, getActif, onChoix, rerender) {
   const zone = document.getElementById(id);

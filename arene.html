@@ -395,7 +395,7 @@ const EXCLUS_PARTS = ["thibault", "thibaut", "ramzi", "rayan", "ryan"];
 const prenomNorm = (s) => String(s || "").trim().split(/\s+/)[0].normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // Closers exclus : retirés du classement, du bonus et de la division des parts, et leur cash n'est pas compté dans l'objectif d'équipe.
 // Setters et préqualif : seuls les setters actifs sont affichés (prénoms, sans accents ni casse). À modifier ici quand quelqu'un arrive.
-const ACTIFS_EQUIPE = { setters: ["yacine"], prequalif: ["simon"] };
+const ACTIFS_EQUIPE = { setters: ["yacine", "simon"], prequalif: ["simon"] };
 const exclu = (nom) =>
   (etat.equipe === "closers" && EXCLUS_PARTS.includes(prenomNorm(nom))) ||
   (ACTIFS_EQUIPE[etat.equipe] && !ACTIFS_EQUIPE[etat.equipe].includes(prenomNorm(nom)));
@@ -411,7 +411,7 @@ function paliersClosers() {
 const paliersEq = () => (etat.equipe === "closers" ? paliersClosers() : PALIERS[etat.equipe] || []);
 const bonusActif = () => etat.equipe === "prequalif" ? false : etat.equipe !== "closers" || paliersClosers().length > 0;
 // Effectif affiché même sans aucun résultat (à compléter à la main : un nom par personne, par équipe).
-const EFFECTIF = { operateurs: ["Beno", "Seidi", "Maxime", "Djamel", "Joachim", "Julien", "Baki"], closers: [], setters: ["Yacine"], prequalif: ["Simon"], callers: [] };
+const EFFECTIF = { operateurs: ["Beno", "Seidi", "Maxime", "Djamel", "Joachim", "Julien", "Baki"], closers: [], setters: ["Yacine", "Simon"], prequalif: ["Simon"], callers: [] };
 function palierOp(nb) {
   const P = paliersEq();
   let acquis = 0, i = -1; P.forEach((p, k) => { if (nb >= p[0]) { acquis = p[1]; i = k; } });
