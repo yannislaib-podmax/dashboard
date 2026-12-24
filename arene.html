@@ -332,7 +332,7 @@ const ACCROCHES = {
   prequalif: ["Un call présent = <b>10 €</b>. Appelle chaque call booké en moins de 10 minutes.", "Un call confirmé, c’est <b>un prospect qui se présente</b>.", "Objectif du mois : <b>100 calls présents</b>. Ensuite, on revalorise."],
   callers: ["Plus de dials, plus de calls bookés, plus de <b>30 €</b>.", "Le #1 ne s’arrête pas. <b>Et toi ?</b>", "Un « non » te rapproche d’un « oui ». <b>Continue.</b>"],
 };
-const PACK_NOM = { scale: "Scale", test: "Test", essentiel: "Essentiel" };
+const PACK_NOM = { scale: "Scale", test: "Test", essentiel: "Essentiel", mediabuying: "Media Buying" };
 const NIVEAUX = [
   [0, "Recrue", "🌱", "#8be0b0"], [150, "Bronze", "🥉", "#D08A5A"], [600, "Argent", "🥈", "#C9CFDA"],
   [1500, "Or", "🥇", "#F5C451"], [3000, "Platine", "💠", "#7fe0ff"], [6000, "Diamant", "💎", "#b69bff"], [12000, "Légende", "👑", "#ff7ad9"],
@@ -576,9 +576,9 @@ function rendu(animer = true) {
         <div class="rg-ps">${paliersEq().map(([c, m]) => `<div class="rg-p"><small>${c} ${op ? "calls" : "présents"}</small><b>🎁 ${m} €</b></div>`).join("")}</div>
         <div class="rg-n">Le bonus s’ajoute aux 30 € par ${nom} : c’est le montant du <b>plus haut palier atteint</b> (non cumulé). Compteur remis à zéro le 1er du mois, bonus acquis dès le palier atteint.</div></div></div></div>`;
   } else {
-    rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg"><div class="rg-base"><b>130 – 300 €</b><span>par contrat</span></div>
-      <div class="rg-bonus"><div class="rg-ps"><div class="rg-p"><small>Scale</small><b>300 €</b></div><div class="rg-p"><small>Test</small><b>225 €</b></div><div class="rg-p"><small>Essentiel</small><b>130 €</b></div><div class="rg-p"><small>Validation</small><b>Soldé</b></div></div>
-        <div class="rg-n">Par nouveau contrat, daté à la signature, <b>validé quand il est soldé en totalité</b>.</div></div></div></div>`;
+    rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg"><div class="rg-base"><b>100 – 300 €</b><span>par contrat</span></div>
+      <div class="rg-bonus"><div class="rg-ps"><div class="rg-p"><small>Scale</small><b>300 €</b></div><div class="rg-p"><small>Test</small><b>225 €</b></div><div class="rg-p"><small>Essentiel</small><b>130 €</b></div><div class="rg-p"><small>Media Buying</small><b>100 €</b></div><div class="rg-p"><small>Validation</small><b>Soldé</b></div></div>
+        <div class="rg-n">Par nouveau contrat, daté à la signature, <b>validé quand il est soldé en totalité</b>. <b>Media Buying</b> (en option ou seul) : <b>100 €</b>, validés quand la <b>1re échéance du Media Buying est soldée</b> (même si le pack créatif est déjà payé), pas sur la suite de l’abonnement.</div></div></div></div>`;
   }
 
   document.getElementById("zone").innerHTML = "";
@@ -635,10 +635,10 @@ function rendu(animer = true) {
 
   // Fil des derniers coups d'eclat (toutes equipes)
   const derniers = etat.evenements.filter((e) => e.equipe === etat.equipe && !exclu(e.personne)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-  document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat · ${eq.nom.replace(/^\S+\s/, "")}</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? `signe un pack ${PACK_NOM[e.type]}` : (e.equipe === "operateurs" ? "décroche un call" : "décroche un call présent")}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
+  document.getElementById("fil").innerHTML = `<h3>⚡ Derniers coups d’éclat · ${eq.nom.replace(/^\S+\s/, "")}</h3>` + (derniers.length ? derniers.map((e, i) => `<div class="ev" style="--i:${i}"><span>${ICONE[e.equipe]}</span><span><b>${esc(e.personne)}</b> ${e.equipe === "closers" ? (e.type === "mediabuying" ? "signe un Media Buying" : `signe un pack ${PACK_NOM[e.type]}`) : (e.equipe === "operateurs" ? "décroche un call" : "décroche un call présent")}<br><small>${dateLisible(e.date)}</small></span><em>${e.valide ? "+" : "⏳ "}${e.gain} €</em></div>`).join("") : `<div class="vide">Rien pour l’instant.</div>`);
 
   document.getElementById("pied").innerHTML = closers
-    ? "Commissions : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, <b>validées quand il est soldé en totalité</b>. Le bonus du mois est affiché séparément et s’ajoute aux commissions."
+    ? "Commissions : Scale 300 € · Test 225 € · Essentiel 130 € par nouveau contrat, <b>validées quand il est soldé en totalité</b> · Media Buying 100 € <b>validés quand la 1re échéance est soldée</b>, pas sur la suite de l’abonnement. Le bonus du mois est affiché séparément et s’ajoute aux commissions."
     : etat.equipe === "prequalif"
     ? "Préqualif : 10 € par call présent. Objectif 100 calls présents dans le mois pour revaloriser la rémunération."
     : "Le bonus du mois est affiché séparément et s’ajoute aux gains des calls.";

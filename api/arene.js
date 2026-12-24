@@ -14,6 +14,7 @@
 //  - Closers : par contrat NOUVEAU de type Prestation, daté a la SIGNATURE, selon
 //    le pack : Scale 300, Test 225, Essentiel 130 EUR. Le gain est PROJETE a la
 //    signature et VALIDE quand le contrat est solde en totalite.
+//    + Media Buying (option ou contrat seul) : 100 EUR par contrat, sur la 1re echeance uniquement, validee quand elle est soldee (pas sur la suite de l'abonnement).
 //
 // Attribution :
 //  - Operateur studio : lien iClosed personnalise (utm_campaign=operateur, medium
@@ -36,6 +37,7 @@ const TABLE_PAIEMENTS = "tblUodmImuM0egrdk";
 const TARIF_CALL = 30;
 const TARIF_PREQUALIF = 10; // setter prequalif (Simon) : 10 EUR par call present, 30 EUR pour le setter optin / no-show
 const TARIF_PACK = { scale: 300, test: 225, essentiel: 130 };
+const TARIF_MEDIA_BUYING = 100; // par contrat Media Buying, sur le 1er paiement uniquement
 
 // Prenoms affiches avec accent / casse particuliere (cle = prenom normalise).
 const AFFICHAGE = { jose: "José", seidi: "Seidi" };
@@ -80,6 +82,9 @@ const CHAMPS_PAIEMENTS = {
   fldo1n4fRI9ZoLGeN: "recu",
   fldQTgnGDxV0v9wpr: "date",
   fldewT0l6tlK9RRpD: "rembourse",
+  fldWJoZHWyeXsHNvM: "montant", // montant de l'echeance
+  fldFI3itlnPWMt6Hn: "statutPaiement", // Paye / En attente / Impaye / Partiel / Rembourse / Annule
+  fldn0PGI3k1IJJCjf: "datePaiement", // jour ou l'echeance a ete reglee
 };
 
 function valeur(brut) {
@@ -308,6 +313,30 @@ export default async function handler(req, res) {
       });
     }
 
+    // 2 ter-bis) Media Buying (decision 2026-12-24) : 100 EUR par contrat Media Buying (option ou contrat seul), sur la 1re
+    // echeance uniquement (pas sur la suite de l'abonnement). Meme logique que les packs : PROJETE a la signature (en attente),
+    // VALIDE quand la 1re echeance DU CONTRAT Media Buying est soldee en totalite (le paiement du pack creatif ne compte pas).
+    // Hors objectif / bonus d'equipe (closerDesContratsEligibles n'est pas alimente).
+    const echeancesDuContrat = new Map(); // id contrat -> echeances non annulees
+    for (const p of paiements) {
+      if (p.statutPaiement === "Annulé") continue;
+      for (const id of String(p.contrat || "").split(", ").filter(Boolean)) {
+        if (!echeancesDuContrat.has(id)) echeancesDuContrat.set(id, []);
+        echeancesDuContrat.get(id).push(p);
+      }
+    }
+    for (const k of contrats) {
+      if (k.typeContrat !== "Abonnement" || !/media buying/i.test(String(k.produit || ""))) continue;
+      if (k.statutContrat === "Annulé" || k.statutContrat === "Remboursé") continue;
+      const premiere = (echeancesDuContrat.get(k._id) || []).sort((x, y) => String(jourParis(x.date) || "9").localeCompare(String(jourParis(y.date) || "9")))[0];
+      const soldee = !!premiere && (Number(premiere.montant) || 0) > 0 && (Number(premiere.recu) || 0) - (Number(premiere.rembourse) || 0) >= (Number(premiere.montant) || 0) - 0.01;
+      const date = (soldee && (jourParis(premiere.datePaiement) || jourParis(premiere.date))) || jourParis(k.dateSignature);
+      if (!date) continue;
+      const brut = closerDuContrat.get(k._id) || String(k.closerContrat || "").replace(/\s*Closer\s*$/i, "").trim();
+      if (!brut || /\(CP\)/i.test(brut)) continue;
+      evenements.push({ equipe: "closers", personne: nomCloser(brut), date, type: "mediabuying", gain: TARIF_MEDIA_BUYING, valide: soldee, paye: soldee ? 1 : 0, recu: 0 });
+    }
+
     // 2 bis) Encaissements des closers : cash RECU (net des remboursements), date = date du paiement.
     // Base de l'objectif d'equipe et du bonus : on ne compte que l'argent effectivement recu pendant le mois,
     // sur les memes contrats que les commissions (NOUVEAU / Prestation / packs).
@@ -358,7 +387,7 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
     return res.status(200).json({
       genereLe: new Date().toISOString(),
-      tarifs: { call: TARIF_CALL, prequalif: TARIF_PREQUALIF, pack: TARIF_PACK },
+      tarifs: { call: TARIF_CALL, prequalif: TARIF_PREQUALIF, pack: TARIF_PACK, mediaBuying: TARIF_MEDIA_BUYING },
       aujourdhui: jourParis(new Date().toISOString()),
       evenements,
       signaturesNonEncaissees,
