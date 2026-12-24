@@ -578,11 +578,11 @@ function rendu(animer = true) {
   } else {
     rg.innerHTML = `<div class="carte regle ${regleOuverte ? "" : "ferme"}"><h3>💰 Comment tu gagnes<span class="pl">${regleOuverte ? "−" : "+"}</span></h3><div class="rg"><div class="rg-base"><b>100 – 300 €</b><span>par contrat</span></div>
       <div class="rg-bonus"><div class="rg-ps"><div class="rg-p"><small>Scale</small><b>300 €</b></div><div class="rg-p"><small>Test</small><b>225 €</b></div><div class="rg-p"><small>Essentiel</small><b>130 €</b></div><div class="rg-p"><small>Media Buying</small><b>100 €</b></div><div class="rg-p"><small>Validation</small><b>Soldé</b></div></div>
-        <div class="rg-n">Par nouveau contrat, daté à la signature, <b>validé quand il est soldé en totalité</b>. <b>Media Buying</b> (en option ou seul) : <b>100 €</b>, validés quand la <b>1re échéance du Media Buying est soldée</b> (même si le pack créatif est déjà payé), pas sur la suite de l’abonnement.</div></div></div></div>`;
+        <div class="rg-n">Par nouveau contrat, daté à la signature, <b>validé quand il est soldé en totalité</b>. <b>Media Buying</b> (en option ou seul) : <b>100 €</b>, validés quand la <b>1re échéance du Media Buying est soldée</b> (même si le pack créatif est déjà payé), pas sur la suite de l’abonnement.<br><b>3 chiffres, 3 règles :</b> la <b>projection</b> compte la commission dès la signature (mois où tu as vendu), le <b>validé</b> attend que le contrat soit soldé (ça peut arriver le mois suivant), et l’<b>objectif / bonus</b> ne compte que le cash reçu pendant le mois, quelle que soit la date de signature.</div></div></div></div>`;
   }
 
   document.getElementById("zone").innerHTML = "";
-  document.getElementById("legende").innerHTML = closers && !bonusActif() ? `<div class="leg"><span class="lv">Validé : contrat soldé</span><span class="lp">À débloquer : en attente du solde</span></div>` : "";
+  document.getElementById("legende").innerHTML = closers && !bonusActif() ? `<div class="leg"><span class="lv">Validé : contrat soldé (peut tomber le mois suivant)</span><span class="lp">À débloquer : vendu, en attente du solde</span></div>` : "";
 
   // Podium + liste
   const pod = document.getElementById("podium"), liste = document.getElementById("liste");
