@@ -316,7 +316,7 @@ export default async function handler(req, res) {
     // 2 ter-bis) Media Buying (decision 2026-12-24) : 100 EUR par contrat Media Buying (option ou contrat seul), sur la 1re
     // echeance uniquement (pas sur la suite de l'abonnement). Meme logique que les packs : PROJETE a la signature (en attente),
     // VALIDE quand la 1re echeance DU CONTRAT Media Buying est soldee en totalite (le paiement du pack creatif ne compte pas).
-    // Hors objectif / bonus d'equipe (closerDesContratsEligibles n'est pas alimente).
+    // Le cash de la 1re echeance entre dans les encaissements (objectif / bonus d'equipe) ; la suite de l'abonnement non.
     const echeancesDuContrat = new Map(); // id contrat -> echeances non annulees
     for (const p of paiements) {
       if (p.statutPaiement === "Annulé") continue;
@@ -325,6 +325,7 @@ export default async function handler(req, res) {
         echeancesDuContrat.get(id).push(p);
       }
     }
+    const cashMediaBuying = []; // 1re echeance de chaque contrat Media Buying : entre dans l'objectif / bonus d'equipe (pas la suite de l'abonnement)
     for (const k of contrats) {
       if (k.typeContrat !== "Abonnement" || !/media buying/i.test(String(k.produit || ""))) continue;
       if (k.statutContrat === "Annulé" || k.statutContrat === "Remboursé") continue;
@@ -334,6 +335,8 @@ export default async function handler(req, res) {
       if (!date) continue;
       const brut = closerDuContrat.get(k._id) || String(k.closerContrat || "").replace(/\s*Closer\s*$/i, "").trim();
       if (!brut || /\(CP\)/i.test(brut)) continue;
+      const netPremiere = premiere ? (Number(premiere.recu) || 0) - (Number(premiere.rembourse) || 0) : 0;
+      if (netPremiere > 0) cashMediaBuying.push({ personne: nomCloser(brut), date: jourParis(premiere.datePaiement) || jourParis(premiere.date) || date, montant: netPremiere });
       evenements.push({ equipe: "closers", personne: nomCloser(brut), date, type: "mediabuying", gain: TARIF_MEDIA_BUYING, valide: soldee, paye: soldee ? 1 : 0, recu: 0 });
     }
 
@@ -353,6 +356,8 @@ export default async function handler(req, res) {
         }
       }
     }
+
+    for (const c of cashMediaBuying) encaissements.push(c);
 
     // 2 ter) Closers actifs = au moins un call de vente honore comme closer sur les 30 derniers jours.
     // Sert a repartir l'objectif d'equipe (part = objectif / nombre de closers actifs).
