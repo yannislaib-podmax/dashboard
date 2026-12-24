@@ -6442,8 +6442,12 @@ function vuePrequalif() {
     return `${Math.floor(r / 1440)} j ${Math.round((r % 1440) / 60)} h`;
   };
 
+  // Périmètre du setter préqualif : hors calls venus du cold call (utm_medium cold_call) et hors calls de leads
+  // travaillés par un setter du Setting (Yacine) : il ne peut pas les préqualifier, ils fausseraient volumes et taux de traitement.
   const reels = SALES_CALLS.filter(
-    (c) => c.bookingReel && c.prisLeIso && c.contactId != null && natureCall(c) !== null && c.rangR === 1 && parFiltresBarre(c)
+    (c) =>
+      c.bookingReel && c.prisLeIso && c.contactId != null && natureCall(c) !== null && c.rangR === 1 && parFiltresBarre(c) &&
+      !c.coldCall && origineCall(c) !== "setter"
   );
   const debut =reels.filter((c) => c.datePrequalif).map((c) => c.jourPris).sort()[0] || null;
   // Toggle setter : un setter choisi => ses calls préqualifiés + les calls jamais préqualifiés. Les calls préqualifiés par un autre setter sortent du périmètre.

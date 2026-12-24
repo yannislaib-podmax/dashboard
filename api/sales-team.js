@@ -63,6 +63,7 @@ const CHAMPS_CALL_BOOKED = {
   fldGrEX8JoVHL2wbD: "rangR",
   fldyUeNX457ZW6J75: "prequalifiePar", // setter prequalif (ex. Simon) : rempli par Make 7687396 quand il s'assigne dans iClosed
   fldyS2Q5hyZQ13IAK: "datePrequalif", // moment exact de la prequalif (= assignation iClosed)
+  fldMwFYDRawbXErDX: "utmMedium", // choix multiple ; « cold_call » = call issu du cold call (hors perimetre du setter prequalif)
   fld1GgVHXLLo54h8s: "montant",
   fldG440Cf4HAIkHEk: "source",
   fldONsYE6GNJUI15C: "canal",
@@ -298,6 +299,7 @@ export default async function handler(req, res) {
           prisLeIso: c.prisLe || null,
           datePrequalif: c.datePrequalif || null,
           prequalifiePar: c.prequalifiePar || null,
+          coldCall: /cold/i.test(String(c.utmMedium || "")),
           bookingReel: !String(c.bookingId || "").startsWith("SETTER-"),
           contactId: c.contactId ?? null,
           // "Diagnostic" = call de SETTING uniquement (Booking ID "SETTER-"). Le Rattrapage garde son propre type.
