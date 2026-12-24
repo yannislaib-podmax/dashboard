@@ -375,7 +375,7 @@ const favorable = (d, better) => (better === "up" ? d > 0 : d < 0);
 /*  Construction du JSON                                               */
 /* ------------------------------------------------------------------ */
 
-const ICONES = { "Fb ads": "📘", Instagram: "📷", "Cold Call": "📞", "Site web": "🌐", "Tiktok ads": "🎵", "Google ads": "🔎", "Setting Call": "☎️", YouTube: "▶️", LinkedIn: "💼", TikTok: "🎵", Facebook: "👍" };
+const ICONES = { "Fb ads": "📘", Instagram: "📷", "Instagram Studio": "📷", "Instagram Agency": "📷", "Cold Call": "📞", "Site web": "🌐", "Tiktok ads": "🎵", "Google ads": "🔎", "Setting Call": "☎️", YouTube: "▶️", LinkedIn: "💼", TikTok: "🎵", Facebook: "👍" };
 const COULEURS = ["#9B6BFF", "#E619B0", "#6FD3A3", "#F0B95A", "#5BC0EB", "#FF8A5B", "#C9A6FF", "#8FA3B8"];
 
 export function construireBilan({ lignes, paiements, contrats = [], track = { leads: [], rdv: [], ventes: [] }, lundi, maintenant = new Date() }) {
@@ -435,7 +435,7 @@ export function construireBilan({ lignes, paiements, contrats = [], track = { le
       icon: "📣",
       color: "#9B6BFF",
       items: [
-        kpi("Dépense pub", "spend", eur, "down", "%", { c: "bleu", sub: ["Meta : Fb ads + Instagram"], ref: "au jour de la dépense" }),
+        kpi("Dépense pub", "spend", eur, "down", "%", { c: "bleu", sub: ["Meta : Fb ads + Instagram Agency"], ref: "au jour de la dépense" }),
         kpi("Impressions", "impr", nb, "up", "%", { c: "violet", sub: ["impressions Meta"], ref: "au jour de la diffusion" }),
         kpi("CPM", "cpm", eur, "down", "%", { c: "magenta", sub: ["coût pour 1 000 impressions"], ref: "dépense ÷ impressions" }),
         kpi("CTR", "ctr", pct1, "up", "%", { c: "vert", sub: [`${nb(T.clics)} clics`], ref: "clics ÷ impressions" }),

@@ -289,6 +289,8 @@ const CANAL_VERS_SOURCE = {
   "Tiktok ads": "Ads",
   "Google ads": "Ads",
   Instagram: "Organique",
+  "Instagram Studio": "Organique",
+  "Instagram Agency": "Organique",
   TikTok: "Organique",
   YouTube: "Organique",
   Facebook: "Organique",
