@@ -6367,9 +6367,11 @@ function vueOutbound() {
       { nom: "Closing honoré", cle: "honores" },
       { nom: "Vente", cle: "ventes" },
     ],
-    [g.assignes, g.contactes, g.issues, g.closing, g.honores, g.ventes],
+    // Étapes Closing comptées PAR JOUR DU CALL (cj), comme les cartes et la page Closing ;
+    // les 3 premières restent la cohorte des leads assignés sur la période.
+    [g.assignes, g.contactes, g.issues, cj.leadsCall, cj.honores, cj.ventes],
     null,
-    [null, g.assignes, g.contactes, g.issues, g.closing, g.honores],
+    [null, g.assignes, g.contactes, g.issues, cj.leadsCall, cj.honores],
     null
   );
 
@@ -6756,9 +6758,11 @@ function vuePrequalif() {
       { nom: "Présents", cle: "presents" },
       { nom: "Ventes", cle: "ventes" },
     ],
-    [a.bookes, a.preq, a.conclus, a.presents, vPeriode.n],
+    // Conclus / Présents : calls préqualifiés dont le RDV tombe dans la période (jour du call, comme Impact et la page Closing).
+    // Ventes : signatures de la période (même règle que la page Closing). Bookés / Préqualifiés : cohorte par jour de prise.
+    [a.bookes, a.preq, somme(periodeImp, "conclu"), somme(periodeImp, "present"), vPeriode.n],
     null,
-    [null, a.bookes, a.preq, a.conclus, a.presents],
+    [null, a.bookes, a.preq, somme(periodeImp, "conclu"), somme(periodeImp, "present")],
     null
   );
 
