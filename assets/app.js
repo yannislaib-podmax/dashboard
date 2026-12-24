@@ -6510,6 +6510,7 @@ function vuePrequalif() {
   const ep = (x, y, baisseBonne) => (x !== null && y !== null ? ecartPoints(x, y, baisseBonne) : null);
   const tTrait = (g) => ratio(g.traites, g.mesurables);
   const pctSous10 = (g) => ratio(g.sous10, g.delais.length);
+  const pctApres1h = (g) => ratio(g.delais.filter((x) => x > 60).length, g.delais.length);
 
   const cibleCartes = document.getElementById("prequalif-cartes");
   const cibleRea = document.getElementById("prequalif-reactivite");
@@ -6534,7 +6535,7 @@ function vuePrequalif() {
     carte("Délai médian de préqualif", duree(mediane(a.delais)), a.delais.length ? `${nombre(a.delais.length)} calls préqualifiés (prise du call → assignation iClosed)` : "aucun call préqualifié sur la période", null),
     carte(`Préqualifiés en moins de ${PREQUALIF_DELAI_MIN} min`, a.delais.length ? pourcent(pctSous10(a)) : "—", a.delais.length ? `${nombre(a.sous10)} sur ${nombre(a.delais.length)} appelés dans les ${PREQUALIF_DELAI_MIN} min qui suivent la prise` : "—", aPrec && aPrec.delais.length ? ep(pctSous10(a), pctSous10(aPrec)) : null),
     carte("Délai le plus long", a.delais.length ? duree(Math.max(...a.delais)) : "—", a.delais.length ? "le call préqualifié le plus tardivement sur la période" : "—", null),
-    carte("Préqualifiés après 1 h", nombre(a.delais.filter((x) => x > 60).length), a.delais.length ? `sur ${nombre(a.delais.length)} préqualifiés` : "—", null),
+    carte("Préqualifiés après 1 h", a.delais.length ? pourcent(pctApres1h(a)) : "—", a.delais.length ? `${nombre(a.delais.filter((x) => x > 60).length)} sur ${nombre(a.delais.length)} préqualifiés plus d'1 h après la prise` : "—", aPrec && aPrec.delais.length ? ep(pctApres1h(a), pctApres1h(aPrec), true) : null),
   ].join("");
 
   // Impact : barres preqalifies vs non preqalifies + phrase de verdict (ecart en points).
@@ -6681,7 +6682,7 @@ function vuePrequalif() {
     jamais: { libelleCourt: "Calls jamais appelés", format: nombre },
     delaiMedian: { libelleCourt: "Délai médian de préqualif", format: duree, decimal: true },
     pct10: { libelleCourt: `Préqualifiés en moins de ${PREQUALIF_DELAI_MIN} min`, format: pourcent, decimal: true },
-    apres1h: { libelleCourt: "Préqualifiés après 1 h", format: nombre },
+    apres1h: { libelleCourt: "Préqualifiés après 1 h", format: pourcent, decimal: true },
     impAnnul: { libelleCourt: "Taux d'annulation des préqualifiés", format: pourcent, decimal: true },
     impShow: { libelleCourt: "Taux de show des préqualifiés", format: pourcent, decimal: true },
     impClosing: { libelleCourt: "Taux de conversion des préqualifiés", format: pourcent, decimal: true },
@@ -6704,7 +6705,7 @@ function vuePrequalif() {
       case "jamais": return g.jamais;
       case "delaiMedian": return g.delais.length ? mediane(g.delais) : null;
       case "pct10": return g.delais.length ? ratio(g.sous10, g.delais.length) : null;
-      case "apres1h": return g.delais.filter((x) => x > 60).length;
+      case "apres1h": return g.delais.length ? ratio(g.delais.filter((x) => x > 60).length, g.delais.length) : null;
       case "impAnnul": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).annulation;
       case "impShow": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).show;
       case "impClosing": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).closing;
