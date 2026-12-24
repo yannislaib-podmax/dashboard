@@ -6578,7 +6578,12 @@ function vuePrequalif() {
       perf: ratio(ventes, passes.length),
     };
   };
-  const iP = statsImp(periode.filter((c) => c.datePrequalif));
+  // Cohorte de la section Impact : par jour du CALL (c.jour), comme la page Closing, pour que les taux soient comparables.
+  // (Le reste de la page reste en cohorte par jour de PRISE : c'est le travail du setter.) Par jour de prise, les calls pas encore
+  // passés manquaient à la cohorte et gonflaient le taux de show des préqualifiés.
+  const impPreq = reels.filter((c) => c.datePrequalif && c.jour && (PREQUALIF_SETTER === "tout" || c.prequalifiePar === PREQUALIF_SETTER));
+  const periodeImp = impPreq.filter((c) => dansPeriode({ jour: c.jour }));
+  const iP = statsImp(periodeImp);
   const iH = statsImp(historique);
   const pts = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100))} point${Math.abs(Math.round(x * 100)) > 1 ? "s" : ""}`;
   const SEUIL_IMP = 30; // calls minimum dans la base d'un taux avant de le juger
@@ -6694,11 +6699,11 @@ function vuePrequalif() {
       case "delaiMedian": return g.delais.length ? mediane(g.delais) : null;
       case "pct10": return g.delais.length ? ratio(g.sous10, g.delais.length) : null;
       case "apres1h": return g.delais.filter((x) => x > 60).length;
-      case "impAnnul": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).annulation;
-      case "impShow": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).show;
-      case "impClosing": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).closing;
-      case "impPresence": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).presence;
-      case "impPerf": return statsImp(periode.filter((c) => c.datePrequalif && dansBloc(c.jourPris, b))).perf;
+      case "impAnnul": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).annulation;
+      case "impShow": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).show;
+      case "impClosing": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).closing;
+      case "impPresence": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).presence;
+      case "impPerf": return statsImp(periodeImp.filter((c) => dansBloc(c.jour, b))).perf;
       case "presents": return g.presents;
       case "ventes": return v.n;
       case "tVente": return g.presents ? ratio(v.n, g.presents) : null;
@@ -6727,19 +6732,19 @@ function vuePrequalif() {
     ca: [],
     encaisse: ["presents"],
   };
-  const graphePreq = (k, defaut, groupes) =>
+  const graphePreq = (k, defaut, groupes, joursCourbe = periode.map((c) => c.jourPris)) =>
     courbeKpiPage(`kpi-prequalif-${k}`, {
       defaut,
       groupes,
       comparer: true,
       comparables: comparablesPreq,
       metriques: Object.fromEntries(groupes.flatMap(([, ks]) => ks).map((c) => [c, metriquesCourbe[c]])),
-      jours: periode.map((c) => c.jourPris),
+      jours: joursCourbe,
       calcul: calculCourbe,
     });
   graphePreq("travail", "tTrait", [["Travail du préqualif", ["bookes", "mesurables", "preq", "tTrait", "jamais"]]]);
   graphePreq("rea", "delaiMedian", [["Réactivité", ["delaiMedian", "pct10", "apres1h"]]]);
-  graphePreq("impact", "impPresence", [["Étape par étape", ["impAnnul", "impShow", "impClosing"]], ["Résultat global", ["impPresence", "impPerf"]]]);
+  graphePreq("impact", "impPresence", [["Étape par étape", ["impAnnul", "impShow", "impClosing"]], ["Résultat global", ["impPresence", "impPerf"]]], periodeImp.map((c) => c.jour));
   graphePreq("cycle", "encaisse", [["Résultats", ["presents", "ventes", "tVente", "ca", "encaisse"]]]);
 
   entonnoir(
